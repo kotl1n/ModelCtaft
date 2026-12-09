@@ -33,7 +33,8 @@ def pick_device(pref: str = "Auto", quiet: bool = False) -> str:
         say(t("Используется видеокарта Apple (MPS).", "Using the Apple GPU (MPS)."))
         return "mps"
     say(t("Видеокарта не найдена — обучаем на процессоре.", "No GPU found — training on the CPU."))
-    torch.set_num_threads(max(1, os.cpu_count() or 1))
+    if not os.environ.get("OMP_NUM_THREADS"):  # an explicit user limit wins
+        torch.set_num_threads(max(1, os.cpu_count() or 1))
     return "cpu"
 
 

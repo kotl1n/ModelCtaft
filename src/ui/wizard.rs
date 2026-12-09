@@ -91,14 +91,22 @@ fn step_list(ui: &mut Ui, s: &mut ProjectSession, shared: &Shared) {
         } else {
             ("○", p.muted)
         };
-        let text = RichText::new(format!("{icon}  {}. {}", step.index() + 1, step.title()))
-            .size(15.5)
-            .color(if reachable || current { ui.visuals().text_color() } else { p.muted });
+        let font = egui::FontId::proportional(15.5);
+        let text_color = if current {
+            egui::Color32::WHITE
+        } else if reachable {
+            ui.visuals().strong_text_color()
+        } else {
+            p.muted
+        };
+        let mut job = egui::text::LayoutJob::default();
+        let format = |color| egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
+        job.append(&format!("{icon}  "), 0.0, format(if current { egui::Color32::WHITE } else { color }));
+        job.append(&format!("{}. {}", step.index() + 1, step.title()), 0.0, format(text_color));
         let resp = ui.add_enabled(
             reachable,
-            egui::Button::selectable(current, text).min_size(egui::vec2(ui.available_width(), 34.0)),
+            egui::Button::selectable(current, job).min_size(egui::vec2(ui.available_width(), 34.0)),
         );
-        let _ = color;
         if resp.clicked() {
             go = Some(step);
         }
@@ -201,14 +209,14 @@ fn nav_bar(ui: &mut Ui, s: &mut ProjectSession) {
             }
             let hint = match s.block_reason(s.step) {
                 Some(reason) if s.step != Step::Test => format!("ℹ {reason}"),
-                _ => step_tip(s.step).to_string(),
+                _ => step_tip(s.step, s.step_ok(s.step)).to_string(),
             };
             ui.add(egui::Label::new(RichText::new(hint).small().color(theme::pal(ui).muted)).truncate());
         });
     });
 }
 
-fn step_tip(step: Step) -> &'static str {
+fn step_tip(step: Step, ok: bool) -> &'static str {
     match step {
         Step::Task => t(
             "Не уверены? Начните с «Прогноза по таблице» — это быстрее всего.",
@@ -218,6 +226,7 @@ fn step_tip(step: Step) -> &'static str {
             "Рекомендованная модель уже выбрана под ваш компьютер.",
             "The recommended model is already chosen for your computer.",
         ),
+        Step::Data if ok => t("Данные в порядке. Можно идти дальше.", "The data looks good. You can move on."),
         Step::Data => t("Нет своих данных? Нажмите «Взять пример».", "No data yet? Click “Use an example”."),
         Step::Settings => {
             t("Режим «Сбалансированно» подходит в большинстве случаев.", "“Balanced” works well in most cases.")

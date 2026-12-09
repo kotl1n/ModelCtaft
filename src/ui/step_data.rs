@@ -146,8 +146,8 @@ fn format_help(ui: &mut Ui, task: TaskKind) {
                 "A table (CSV/Excel) with two columns — question and answer — or JSONL with conversations. A plain text file works too: the model adopts its style.",
             ),
             t(
-                "вопрос,ответ\nВо сколько вы открываетесь?,Мы работаем с 8:00 до 23:00.\nЕсть доставка?,Да, бесплатно от 700 ₽.",
-                "question,answer\nWhen do you open?,We are open 8 am – 11 pm.\nDo you deliver?,Yes, free over $10.",
+                "вопрос,ответ\nВо сколько вы открываетесь?,Мы работаем с 8:00 до 23:00.\nЕсть доставка?,\"Да, бесплатно от 700 руб.\"",
+                "question,answer\nWhen do you open?,We are open 8 am – 11 pm.\nDo you deliver?,\"Yes, free over $10.\"",
             ),
         ),
         TaskKind::TextClassification => (

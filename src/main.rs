@@ -99,6 +99,37 @@ fn attach_parent_console() {
 #[cfg(not(all(windows, not(debug_assertions))))]
 fn attach_parent_console() {}
 
+/// Saves a crash report to `<data>/crash.log` (release builds on Windows have
+/// no console, so a panic would otherwise vanish without a trace). The next
+/// start tells the user where the report is.
+fn install_panic_hook(paths: &AppPaths) {
+    let log = paths.crash_log();
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let msg = info.to_string();
+        let mut report = format!(
+            "ModelCraft {} crashed at {}\nOS: {} {}\n\n{msg}\n",
+            env!("CARGO_PKG_VERSION"),
+            chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+        );
+        if cfg!(target_os = "linux") && msg.contains("could not be loaded") {
+            let hint = "\nA system library is missing. Install the X11/Wayland keyboard libraries, e.g.\n  \
+                        Debian/Ubuntu: sudo apt install libxkbcommon-x11-0 libxkbcommon0\n  \
+                        Fedora: sudo dnf install libxkbcommon-x11\n  Arch: sudo pacman -S libxkbcommon-x11\n";
+            report.push_str(hint);
+            eprintln!("{hint}");
+        }
+        report.push_str(&format!("\n{}\n", std::backtrace::Backtrace::force_capture()));
+        if let Some(dir) = log.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&log, report);
+        default_hook(info);
+    }));
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help" || a == "--version" || a == "-V") {
@@ -118,6 +149,7 @@ fn main() {
     }
 
     let paths = AppPaths::discover();
+    install_panic_hook(&paths);
     let settings = Settings::load(&paths);
     let force_gl = args.iter().any(|a| a == "--gl")
         || std::env::var("MODELCRAFT_RENDERER")

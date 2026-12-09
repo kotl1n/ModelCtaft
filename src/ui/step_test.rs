@@ -15,13 +15,7 @@ use crate::theme::{self, ACCENT, ERR, INFO, OK, WARN};
 use crate::ui::widgets::{self, card, metric_tile, primary_button, small_muted, title};
 
 pub fn show(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
-    let runs: Vec<_> = s
-        .project
-        .runs
-        .iter()
-        .filter(|r| r.status.has_model() && r.output_dir.join("modelcraft.json").exists())
-        .cloned()
-        .collect();
+    let runs: Vec<_> = s.project.runs.iter().filter(|r| r.has_model()).cloned().collect();
     if runs.is_empty() {
         widgets::notice(ui, WARN, "⚠", |ui| {
             ui.label(t(
@@ -62,7 +56,7 @@ pub fn show(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
 
     results(ui, s.task(), &meta);
     ui.add_space(10.0);
-    title(ui, t("🧪 Попробуйте модель", "🧪 Try the model"));
+    title(ui, t("🔬 Попробуйте модель", "🔬 Try the model"));
     playground(ui, s, shared, &meta);
     ui.add_space(10.0);
     export(ui, s, shared, &dir, &meta);
@@ -403,7 +397,8 @@ fn bubble(ui: &mut Ui, fill: Color32, user: bool, max_width: f32, caption: Optio
         let text = if text.is_empty() { "…" } else { text };
         ui.add(
             egui::Label::new(RichText::new(text).color(if user { Color32::WHITE } else { ui.visuals().text_color() }))
-                .wrap(),
+                .wrap()
+                .selectable(true),
         );
     });
 }
@@ -565,7 +560,7 @@ fn export(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, dir: &Path, 
             if ui.button(t("📂 Открыть папку модели", "📂 Open model folder")).clicked() {
                 let _ = open::that_detached(dir);
             }
-            if ui.add_enabled(!busy, egui::Button::new(t("🗜 Сохранить как .zip…", "🗜 Save as .zip…"))).clicked() {
+            if ui.add_enabled(!busy, egui::Button::new(t("📦 Сохранить как .zip…", "📦 Save as .zip…"))).clicked() {
                 let name = format!("{}-model.zip", crate::paths::slugify(&s.project.name));
                 if let Some(dest) = rfd::FileDialog::new().set_file_name(&name).add_filter("ZIP", &["zip"]).save_file() {
                     s.start_zip(dest, shared);
@@ -578,7 +573,7 @@ fn export(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, dir: &Path, 
             match task {
                 TaskKind::Chat => {
                     if ui
-                        .add_enabled(!busy, egui::Button::new(t("🧩 Собрать полную модель (Ollama / LM Studio)", "🧩 Build the full model (Ollama / LM Studio)")))
+                        .add_enabled(!busy, egui::Button::new(t("🔧 Собрать полную модель (Ollama / LM Studio)", "🔧 Build the full model (Ollama / LM Studio)")))
                         .on_hover_text(t(
                             "Объединяет обученную «насадку» LoRA с исходной моделью в одну обычную модель, которую понимают другие программы.",
                             "Merges the trained LoRA add-on with the base model into one regular model other apps understand.",

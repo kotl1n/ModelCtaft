@@ -193,7 +193,9 @@ impl TrainRun {
     /// Processes worker output. Returns `true` when the run has just finished.
     pub fn poll(&mut self) -> bool {
         let mut finished = false;
-        for msg in self.proc.poll() {
+        let msgs = self.proc.poll();
+        let wrote = !msgs.is_empty();
+        for msg in msgs {
             match msg {
                 WorkerMsg::Event(event) => {
                     if let Some(f) = &mut self.events_file
@@ -242,13 +244,16 @@ impl TrainRun {
                             })
                         });
                     }
-                    if let Some(f) = &mut self.events_file {
-                        let _ = f.flush();
-                    }
-                    if let Some(f) = &mut self.log_file {
-                        let _ = f.flush();
-                    }
                 }
+            }
+        }
+        // Flush every batch: if the app is closed or crashes, the log on disk is complete.
+        if wrote {
+            if let Some(f) = &mut self.events_file {
+                let _ = f.flush();
+            }
+            if let Some(f) = &mut self.log_file {
+                let _ = f.flush();
             }
         }
         finished

@@ -224,6 +224,13 @@ pub struct RunRecord {
     pub error: Option<String>,
 }
 
+impl RunRecord {
+    /// The run left a usable model (a stop before the first step leaves none).
+    pub fn has_model(&self) -> bool {
+        self.status.has_model() && self.output_dir.join("modelcraft.json").exists()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Project {
@@ -320,7 +327,7 @@ impl Project {
     }
 
     pub fn latest_model_run(&self) -> Option<&RunRecord> {
-        self.runs.iter().rev().find(|r| r.status.has_model() && r.output_dir.exists())
+        self.runs.iter().rev().find(|r| r.has_model())
     }
 
     /// All projects in a folder, newest first.

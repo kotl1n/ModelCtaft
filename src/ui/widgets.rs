@@ -35,8 +35,10 @@ pub fn choice_card(
     add: impl FnOnce(&mut Ui),
 ) -> Response {
     let p = pal(ui);
-    ui.scope_builder(UiBuilder::new().id_salt(id).sense(Sense::click()), |ui| {
-        let hovered = ui.response().hovered();
+    // Cards are placed in rows, but their content always flows top-down.
+    let builder = UiBuilder::new().id_salt(id).sense(Sense::click()).layout(egui::Layout::top_down(egui::Align::Min));
+    ui.scope_builder(builder, |ui| {
+        let hovered = ui.response().contains_pointer();
         let (fill, stroke) = if selected {
             (p.soft_accent, Stroke::new(2.0, ACCENT))
         } else if hovered {

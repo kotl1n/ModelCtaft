@@ -11,6 +11,7 @@ turns raw text values (CSV, Excel, the UI form) into the types the model expects
 and is shared by training, ``serve`` and ``export``.
 """
 
+import contextlib
 import math
 import os
 
@@ -27,6 +28,7 @@ CHUNKS = 15                # trees are added in this many steps: progress, metri
 NUMERIC_SHARE = 0.95       # a text column is numeric if this share of its values parses as numbers
 MAX_IMPORTANCE_ROWS = 2000
 MAX_CHOICES = 100
+SMALL_TABLE = 20000         # below this many rows one CPU thread is faster than many
 
 
 # --------------------------------------------------------------------------- value parsing
@@ -106,6 +108,17 @@ def _choose_features(df: pd.DataFrame, target: str, ignored: set) -> list:
                    "Make sure the table has other filled columns besides the target."),
         )
     return features
+
+
+def _thread_limit(small: bool):
+    """Limits BLAS/OpenMP to one thread for small tables (see ``SMALL_TABLE``)."""
+    if not small:
+        return contextlib.nullcontext()
+    try:
+        from threadpoolctl import threadpool_limits  # a scikit-learn dependency
+    except ImportError:
+        return contextlib.nullcontext()
+    return threadpool_limits(1)
 
 
 def _describe_features(features: list, X: pd.DataFrame) -> None:
@@ -259,28 +272,34 @@ def train(cfg: dict, stopper) -> None:
     # ---- training: trees are added chunk by chunk (warm start) so we can report progress and stop
     stage("train", t("Обучаем модель…", "Training the model…"))
     pre, model, size_param = _build(model_id, classification, features, train_cfg, seed)
+    # On small tables the trees are tiny and thread start-up/synchronisation dominates:
+    # with other programs busy, multi-threaded OpenMP can be 10–50× slower than one thread.
+    small = len(X_train) < SMALL_TABLE and "OMP_NUM_THREADS" not in os.environ
+    if small and "n_jobs" in model.get_params():
+        model.set_params(n_jobs=1)
     Xt_train, Xt_val = pre.fit_transform(X_train), pre.transform(X_val)
     total = max(1, int(train_cfg.get("n_estimators") or 300)) if size_param else 1
     chunk = max(1, math.ceil(total / CHUNKS))
     sizes = list(range(chunk, total, chunk)) + [total]
     progress = Progress(total)
     stopped, scores, y_pred = False, {}, None
-    for i, size in enumerate(sizes):
-        if stopper.should_stop():
-            if i == 0:
-                raise StopRequested()
-            stopped = True
-            log(t("Остановлено — сохраняем то, что успели обучить.", "Stopped — saving what has been trained so far."))
-            break
-        if size_param:
-            model.set_params(**{size_param: size})
-        model.fit(Xt_train, y_train)
-        y_pred = model.predict(Xt_val)
-        scores = _scores(classification, y_val, y_pred)
-        for name, value in scores.items():
-            if name in ("accuracy", "f1", "r2", "mae"):
-                metric(f"val_{name}", value, step=size)
-        progress.update(size, force=True)
+    with _thread_limit(small):
+        for i, size in enumerate(sizes):
+            if stopper.should_stop():
+                if i == 0:
+                    raise StopRequested()
+                stopped = True
+                log(t("Остановлено — сохраняем то, что успели обучить.", "Stopped — saving what has been trained so far."))
+                break
+            if size_param:
+                model.set_params(**{size_param: size})
+            model.fit(Xt_train, y_train)
+            y_pred = model.predict(Xt_val)
+            scores = _scores(classification, y_val, y_pred)
+            for name, value in scores.items():
+                if name in ("accuracy", "f1", "r2", "mae"):
+                    metric(f"val_{name}", value, step=size)
+            progress.update(size, force=True)
 
     # ---- final metrics, compared with a naive guess
     stage("evaluate", t("Проверяем модель…", "Checking the model…"))

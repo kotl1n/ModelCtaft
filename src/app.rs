@@ -172,6 +172,7 @@ impl ModelCraftApp {
     pub fn new(cc: &eframe::CreationContext<'_>, paths: AppPaths) -> Self {
         let ctx = cc.egui_ctx.clone();
         egui_extras::install_image_loaders(&ctx);
+        theme::install_fonts(&ctx);
         let settings = Settings::load(&paths);
         i18n::set_lang(settings.effective_lang());
         theme::apply(&ctx, settings.theme, settings.ui_scale);
@@ -206,6 +207,19 @@ impl ModelCraftApp {
             toasts: Vec::new(),
         };
         shared.recheck_env();
+        let crash_log = shared.paths.crash_log();
+        if crash_log.exists() {
+            let seen = crash_log.with_file_name("crash-previous.log");
+            let shown = if std::fs::rename(&crash_log, &seen).is_ok() { seen } else { crash_log };
+            shared.toast(
+                ToastKind::Error,
+                crate::tf!(
+                    "В прошлый раз ModelCraft неожиданно закрылась. Отчёт об ошибке: {}",
+                    "ModelCraft closed unexpectedly last time. Crash report: {}",
+                    shown.display()
+                ),
+            );
+        }
         let mut app = ModelCraftApp {
             home: ui::home::HomeState::default(),
             settings_ui: ui::settings_screen::SettingsState::default(),
@@ -247,10 +261,17 @@ impl ModelCraftApp {
             )
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let logo = ui.add(
-                        egui::Label::new(RichText::new("🧠 ModelCraft").size(20.0).strong().color(theme::ACCENT))
-                            .sense(egui::Sense::click()),
-                    );
+                    let logo = ui
+                        .scope_builder(egui::UiBuilder::new().id_salt("logo").sense(egui::Sense::click()), |ui| {
+                            ui.horizontal(|ui| {
+                                ui.add(
+                                    egui::Image::new(egui::include_image!("../assets/icon-256.png"))
+                                        .fit_to_exact_size(egui::vec2(24.0, 24.0)),
+                                );
+                                ui.label(RichText::new("ModelCraft").size(20.0).strong().color(theme::ACCENT));
+                            });
+                        })
+                        .response;
                     if logo.on_hover_text(t("На главную", "Home")).clicked() && self.screen != Screen::Home {
                         if self.screen == Screen::Settings {
                             self.screen = self.prev_screen;
@@ -317,7 +338,9 @@ impl ModelCraftApp {
 
     fn toasts(&mut self, ctx: &egui::Context) {
         let now = Instant::now();
-        self.shared.toasts.retain(|t| now.duration_since(t.born) < Duration::from_secs(6));
+        // Errors stay longer: they usually contain something to read.
+        let lifetime = |kind: ToastKind| if kind == ToastKind::Error { 12.0 } else { 6.0 };
+        self.shared.toasts.retain(|t| now.duration_since(t.born).as_secs_f32() < lifetime(t.kind));
         if self.shared.toasts.is_empty() {
             return;
         }
@@ -333,7 +356,7 @@ impl ModelCraftApp {
                         ToastKind::Error => theme::ERR,
                     };
                     let age = now.duration_since(toast.born).as_secs_f32();
-                    let alpha = ((6.0 - age) / 0.6).clamp(0.0, 1.0);
+                    let alpha = ((lifetime(toast.kind) - age) / 0.6).clamp(0.0, 1.0);
                     egui::Frame::popup(ui.style())
                         .stroke(egui::Stroke::new(1.5, color))
                         .multiply_with_opacity(alpha)

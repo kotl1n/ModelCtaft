@@ -52,6 +52,11 @@ impl AppPaths {
         self.runtime_dir().join("venv")
     }
 
+    /// Written by the panic hook when the program crashes; shown on the next start.
+    pub fn crash_log(&self) -> PathBuf {
+        self.data_dir.join("crash.log")
+    }
+
     /// Downloaded pretrained models (Hugging Face and torchvision caches).
     /// Kept inside the data folder so portable mode and cleanup cover them.
     pub fn models_cache_dir(&self) -> PathBuf {

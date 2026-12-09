@@ -171,7 +171,7 @@ pub fn log_view(ui: &mut Ui, id: &str, lines: &[String]) {
         }
         egui::ScrollArea::vertical().id_salt(id).max_height(220.0).stick_to_bottom(true).show(ui, |ui| {
             for line in lines.iter().rev().take(400).rev() {
-                ui.label(RichText::new(line).monospace().small());
+                ui.add(egui::Label::new(RichText::new(line).monospace().small()).selectable(true));
             }
         });
     });

@@ -63,9 +63,9 @@ impl HardwareInfo {
         let gpu = self
             .gpus
             .first()
-            .map(|g| format!("{} ({:.0} GB)", g.name, g.vram_gb))
+            .map(|g| crate::tf!("{} ({:.0} ГБ)", "{} ({:.0} GB)", g.name, g.vram_gb))
             .unwrap_or_else(|| t("нет видеокарты", "no GPU").to_string());
-        format!("{} · {:.0} GB RAM · {}", self.cpu_short(), self.ram_gb, gpu)
+        crate::tf!("{} · {:.0} ГБ ОЗУ · {}", "{} · {:.0} GB RAM · {}", self.cpu_short(), self.ram_gb, gpu)
     }
 
     pub fn cpu_short(&self) -> String {

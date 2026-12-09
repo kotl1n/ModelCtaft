@@ -74,7 +74,7 @@ fn hero(ui: &mut Ui, app: &mut ModelCraftApp) {
         );
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
-            if widgets::big_primary_button(ui, t("＋ Новый проект", "＋ New project")).clicked() {
+            if widgets::big_primary_button(ui, t("➕ Новый проект", "➕ New project")).clicked() {
                 app.home.new_name = Some(next_project_name(&app.home.projects));
             }
             if ui.button(t("📂 Открыть проект…", "📂 Open project…")).clicked()
@@ -96,9 +96,9 @@ fn hero(ui: &mut Ui, app: &mut ModelCraftApp) {
 fn how_it_works(ui: &mut Ui) {
     let steps = [
         ("1", t("Задача", "Task"), "🎯"),
-        ("2", t("Модель", "Model"), "🧩"),
+        ("2", t("Модель", "Model"), "📦"),
         ("3", t("Данные", "Data"), "📁"),
-        ("4", t("Настройка", "Settings"), "🎚"),
+        ("4", t("Настройка", "Settings"), "⚙"),
         ("5", t("Обучение", "Training"), "🚀"),
         ("6", t("Проверка", "Testing"), "✅"),
     ];
@@ -150,7 +150,7 @@ fn projects(ui: &mut Ui, app: &mut ModelCraftApp) {
                         });
                     });
                     if !p.model_id.is_empty() {
-                        ui.add(egui::Label::new(RichText::new(format!("🧩 {}", p.model_id)).small()).truncate());
+                        ui.add(egui::Label::new(RichText::new(format!("📦 {}", p.model_id)).small()).truncate());
                     }
                     ui.horizontal(|ui| {
                         match p.runs.last() {
@@ -208,7 +208,7 @@ fn hardware(ui: &mut Ui, shared: &Shared) {
                 ui.label(format!("{} · {} {}", hw.cpu_short(), hw.cores, t("ядер", "cores")));
                 ui.end_row();
                 small_muted(ui, t("Память", "Memory"));
-                ui.label(format!("{:.0} GB RAM", hw.ram_gb));
+                ui.label(crate::tf!("{:.0} ГБ оперативной памяти", "{:.0} GB RAM", hw.ram_gb));
                 ui.end_row();
                 small_muted(ui, t("Видеокарта", "GPU"));
                 if hw.gpus.is_empty() {

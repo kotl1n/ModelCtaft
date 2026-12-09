@@ -328,7 +328,7 @@ impl ProjectSession {
 
     fn on_run_finished(&mut self, shared: &mut Shared) {
         let Some(run) = &self.run else { return };
-        let (status, metrics, error) = match &run.outcome {
+        let (mut status, metrics, mut error) = match &run.outcome {
             Some(Outcome::Done { metrics, stopped, .. }) => {
                 (if *stopped { RunStatus::Stopped } else { RunStatus::Done }, metrics.clone(), None)
             }
@@ -337,17 +337,26 @@ impl ProjectSession {
         };
         let duration = run.started.elapsed().as_secs_f64();
         let id = run.run_id.clone();
+        let saved = run.output_dir.join("modelcraft.json").exists();
+        if status == RunStatus::Done && !saved {
+            status = RunStatus::Failed;
+            error = Some(t("Модель не сохранилась.", "The model was not saved.").to_string());
+        }
         if let Some(rec) = self.project.runs.iter_mut().find(|r| r.id == id) {
             rec.status = status;
             rec.duration_s = duration;
             rec.metrics = metrics;
             rec.error = error.clone();
-            if status.has_model() && !rec.output_dir.join("modelcraft.json").exists() {
-                rec.status = RunStatus::Failed;
-            }
         }
         self.project.touch_and_save();
         match status {
+            RunStatus::Stopped if !saved => shared.toast(
+                ToastKind::Info,
+                t(
+                    "Обучение остановлено до того, как модель успела чему-то научиться.",
+                    "Training was stopped before the model learned anything.",
+                ),
+            ),
             RunStatus::Done => {
                 self.selected_run = Some(id);
                 shared.toast(
@@ -419,7 +428,7 @@ impl ProjectSession {
         self.project
             .runs
             .iter()
-            .find(|r| &r.id == id && r.status.has_model())
+            .find(|r| &r.id == id && r.has_model())
             .map(|r| r.output_dir.clone())
             .filter(|d| d.join("modelcraft.json").exists())
     }

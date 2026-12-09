@@ -20,7 +20,7 @@ eframe = { version = "0.38", default-features = false, features = [
     "wgpu",
     "glow",
 ] }
-egui = "0.38"
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }  # emoji icons used across the UI
 egui_plot = "0.39"
 egui_extras = { version = "0.38", features = ["image", "file"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }

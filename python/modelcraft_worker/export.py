@@ -11,6 +11,7 @@ A missing converter package (onnx, onnxscript, skl2onnx) surfaces as a
 
 import inspect
 import os
+import re
 import shutil
 
 from .common import ensure_hf_model, load_meta, pick_device
@@ -90,7 +91,8 @@ def _merged(model_dir: str, meta: dict) -> str:
         fh.write("# ollama create my-model -f Modelfile\nFROM .\nPARAMETER temperature 0.7\n")
         if system:
             fh.write(f'SYSTEM """{system}"""\n')
-    name = "modelcraft-" + os.path.basename(os.path.dirname(os.path.abspath(model_dir))).lower().replace(" ", "-")
+    run_name = os.path.basename(os.path.dirname(os.path.abspath(model_dir))).lower()
+    name = "modelcraft-" + (re.sub(r"[^a-z0-9._-]+", "-", run_name).strip("-") or "model")  # Ollama wants ASCII
     with open(os.path.join(out, "README.txt"), "w", encoding="utf-8") as fh:
         fh.write(README.format(name=name, path=os.path.abspath(out)))
     return out
@@ -103,7 +105,7 @@ def _torch_onnx(module, args: tuple, path: str, input_names: list, dynamic_axes:
 
     kwargs = dict(input_names=input_names, output_names=["logits"], dynamic_axes=dynamic_axes, opset_version=OPSET)
     if "dynamo" in inspect.signature(torch.onnx.export).parameters:
-        kwargs["dynamo"] = False  # the classic exporter handles dynamic_axes and needs no extra packages
+        kwargs["dynamo"] = False  # the classic exporter: dynamic_axes work, needs only the `onnx` package
     with torch.no_grad():
         torch.onnx.export(module, args, path, **kwargs)
 
@@ -160,8 +162,8 @@ def _tabular_onnx(model_dir: str, meta: dict) -> str:
     options = {id(pipe.steps[-1][1]): {"zipmap": False}} if meta["problem"] == "classification" else None
     try:
         onx = convert_sklearn(pipe, initial_types=inputs, options=options, target_opset=OPSET)
-    except (ModuleNotFoundError, ImportError):
-        raise
+    except ImportError:
+        raise  # a missing converter package → "missing_package", the UI offers to install it
     except Exception as exc:
         raise FriendlyError(
             t("Эту модель не получилось перевести в ONNX.", "This model could not be converted to ONNX."),

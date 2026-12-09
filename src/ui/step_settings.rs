@@ -54,7 +54,7 @@ pub fn show(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
     }
     if s.project.train.customized {
         ui.horizontal(|ui| {
-            widgets::badge(ui, t("✎ Настроено вручную", "✎ Customised"), WARN);
+            widgets::badge(ui, t("✏ Настроено вручную", "✏ Customised"), WARN);
             if ui.small_button(t("↺ Вернуть пресет", "↺ Back to preset")).clicked() {
                 s.apply_preset(s.project.train.preset, shared, true);
             }

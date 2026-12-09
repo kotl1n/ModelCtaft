@@ -81,6 +81,19 @@ fn tune(mut v: Visuals) -> Visuals {
     v
 }
 
+/// The default UI font (Ubuntu-Light) has no arrows, block or geometric
+/// shapes (→ ← ● █). Hack, which egui also bundles, has them: use it as the
+/// last fallback for ordinary text.
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    if let Some(family) = fonts.families.get_mut(&egui::FontFamily::Proportional)
+        && !family.iter().any(|f| f == "Hack")
+    {
+        family.push("Hack".to_owned());
+    }
+    ctx.set_fonts(fonts);
+}
+
 pub fn apply(ctx: &egui::Context, theme: ThemeChoice, scale: f32) {
     ctx.set_visuals_of(Theme::Dark, tune(Visuals::dark()));
     ctx.set_visuals_of(Theme::Light, tune(Visuals::light()));
@@ -102,6 +115,9 @@ pub fn apply(ctx: &egui::Context, theme: ThemeChoice, scale: f32) {
         ]
         .into();
         style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        // An app, not a document: plain labels must not swallow clicks meant for
+        // the clickable cards around them (text that is worth copying has a button).
+        style.interaction.selectable_labels = false;
         style.spacing.button_padding = egui::vec2(12.0, 6.0);
         style.spacing.interact_size.y = 28.0;
         style.spacing.combo_width = 220.0;

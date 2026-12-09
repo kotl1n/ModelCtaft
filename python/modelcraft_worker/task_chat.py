@@ -121,11 +121,14 @@ def load_conversations(data: dict, layout: str) -> list:
     system = (data.get("system_prompt") or "").strip()
     conversations = []
     if layout == "messages":
-        col = _column(df, "messages", "conversations", "conversation")
-        if col is None:
+        cols = [c for c in (_column(df, name) for name in ("messages", "conversations", "conversation")) if c]
+        if not cols:
             raise FriendlyError(t("В файле нет поля «messages» или «conversations».",
                                   "The file has no “messages” or “conversations” field."), code="data")
-        conversations = [_conversation(v) for v in df[col]]
+        # Each record may use either field (OpenAI "messages" or ShareGPT "conversations").
+        for i in range(len(df)):
+            values = [df[c].iloc[i] for c in cols]
+            conversations.append(_conversation(next((v for v in values if isinstance(v, (list, str))), None)))
     elif layout in ("alpaca", "columns"):
         if layout == "alpaca":
             prompt, extra, answer = _column(df, "instruction"), _column(df, "input"), _column(df, "output", "response")
@@ -458,7 +461,7 @@ def train(cfg: dict, stopper) -> None:
     val_loader = torch.utils.data.DataLoader(val_set, batch_size=batch_size, collate_fn=collate)
     steps_per_epoch = math.ceil(len(loader) / accum)
     total_steps = epochs * steps_per_epoch
-    eval_every = max(1, steps_per_epoch // EVALS_PER_EPOCH)
+    eval_points = {math.ceil(steps_per_epoch * k / EVALS_PER_EPOCH) for k in range(1, EVALS_PER_EPOCH + 1)}
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=float(tc.get("learning_rate") or 2e-4), weight_decay=0.0)
     scheduler = warmup_schedule(optimizer, total_steps, warmup_frac=0.05)
@@ -492,7 +495,7 @@ def train(cfg: dict, stopper) -> None:
     progress = Progress(total_steps)
     step, stopped = 0, False
     for epoch in range(epochs):
-        losses = []
+        losses, epoch_step = [], 0
         for i, batch in enumerate(loader):
             if stopper.should_stop():
                 stopped = True
@@ -507,14 +510,15 @@ def train(cfg: dict, stopper) -> None:
                 continue
             optimizer_step(optimizer, scheduler, scaler, params)
             step += 1
-            progress.update(step, loss=sum(losses) / len(losses), epoch=epoch + (i + 1) / len(loader),
-                            lr=scheduler.get_last_lr()[0])
+            epoch_step += 1
+            position = epoch + (i + 1) / len(loader)
+            progress.update(step, loss=sum(losses) / len(losses), epoch=position, lr=scheduler.get_last_lr()[0])
             losses = []
-            if step % eval_every == 0 or epoch_end:
+            if epoch_step in eval_points:
                 val_loss = _val_loss(model, val_loader, device, autocast)
                 metrics.update(val_loss=val_loss, perplexity=math.exp(min(val_loss, 50)))
-                metric("val_loss", val_loss, step=step, epoch=epoch + (i + 1) / len(loader))
-                metric("val_perplexity", metrics["perplexity"], step=step, epoch=epoch + (i + 1) / len(loader))
+                metric("val_loss", val_loss, step=step, epoch=position)
+                metric("val_perplexity", metrics["perplexity"], step=step, epoch=position)
         if stopped and step == 0:
             raise StopRequested()
         if not stopped:

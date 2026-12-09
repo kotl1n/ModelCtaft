@@ -63,6 +63,7 @@ fn live(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
     let task = s.task();
     let Some(run) = &mut s.run else { return };
     let running = run.is_running();
+    let saved = !running && run.output_dir.join("modelcraft.json").exists();
     let mut fix: Option<FailInfo> = None;
     let mut go_test = false;
 
@@ -70,8 +71,19 @@ fn live(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
         ui.horizontal(|ui| {
             if running {
                 ui.spinner();
+                ui.label(RichText::new(&run.stage_msg).strong());
+            } else {
+                let (text, color) = match &run.outcome {
+                    Some(Outcome::Done { stopped: false, .. }) => {
+                        (t("✔ Обучение завершено", "✔ Training finished"), OK)
+                    }
+                    Some(Outcome::Done { stopped: true, .. }) => {
+                        (t("⏹ Обучение остановлено", "⏹ Training stopped"), WARN)
+                    }
+                    _ => (t("✖ Обучение прервалось", "✖ Training failed"), ERR),
+                };
+                ui.label(RichText::new(text).strong().color(color));
             }
-            ui.label(RichText::new(&run.stage_msg).strong());
         });
         if let Some((file, done, total)) = &run.download
             && running
@@ -155,6 +167,21 @@ fn live(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
     }
 
     match &run.outcome {
+        Some(Outcome::Done { stopped: true, .. }) if !running && !saved => {
+            widgets::notice(ui, WARN, "⏹", |ui| {
+                ui.label(
+                    RichText::new(t(
+                        "Обучение остановлено до того, как модель успела чему-то научиться.",
+                        "Training was stopped before the model learned anything.",
+                    ))
+                    .strong(),
+                );
+                ui.label(t(
+                    "Запустите обучение снова, когда будете готовы.",
+                    "Start training again when you are ready.",
+                ));
+            });
+        }
         Some(Outcome::Done { metrics, stopped, .. }) if !running => {
             widgets::notice(ui, OK, "🎉", |ui| {
                 ui.label(
@@ -419,7 +446,7 @@ fn history(ui: &mut Ui, s: &mut ProjectSession) {
                         .collect::<String>(),
                 );
                 ui.horizontal(|ui| {
-                    if r.status.has_model() && ui.small_button(t("Проверить", "Test")).clicked() {
+                    if r.has_model() && ui.small_button(t("Проверить", "Test")).clicked() {
                         s.selected_run = Some(r.id.clone());
                         s.go(Step::Test);
                     }
