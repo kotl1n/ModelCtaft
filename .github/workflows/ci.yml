@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+  # aws-lc-sys (TLS for ureq) needs NASM on Windows x86_64; use its bundled
+  # pre-assembled objects instead of installing NASM. No effect on other targets.
+  AWS_LC_SYS_PREBUILT_NASM: "1"
+
+jobs:
+  lint:
+    name: Rust · fmt + clippy (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo fmt
+        run: cargo fmt --all --check
+      - name: cargo clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+  rust:
+    name: Rust · test + build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-latest
+          - name: Windows x86_64
+            os: windows-latest
+          - name: macOS arm64
+            os: macos-latest
+          # macos-13 was retired in 2025; macos-15-intel is the last Intel image
+          # (available until August 2027). Drop this entry when it is removed.
+          - name: macOS x86_64
+            os: macos-15-intel
+            # GitHub's macOS arm64 runners are sometimes not available at all
+            # ("not acquired ... capacity constraints"); the Intel image can
+            # cross-build for Apple Silicon, so arm64 is always checked.
+            cross: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    # No extra system packages are needed on Linux: winit/wgpu/glutin load
+    # X11, Wayland, xkbcommon, EGL/GL and Vulkan at runtime (dlopen), and rfd
+    # talks to the XDG desktop portal over D-Bus in pure Rust (no GTK).
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo test
+        run: cargo test --locked
+      - name: cargo build --release
+        run: cargo build --release --locked
+      - name: cargo build --release (cross, ${{ matrix.cross }})
+        if: ${{ matrix.cross }}
+        run: |
+          rustup target add ${{ matrix.cross }}
+          cargo build --release --locked --target ${{ matrix.cross }}
+
+  python:
+    name: Python worker (${{ matrix.os }}, ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Byte-compile the worker (syntax check)
+        run: python -m compileall -q python/
+      - name: Smoke test — `env` prints a JSON line with type "env"
+        env:
+          PYTHONPATH: python
+          PYTHONIOENCODING: utf-8
+        run: |
+          out="$(python -u -m modelcraft_worker env)"
+          echo "$out"
+          printf '%s\n' "$out" | python -c '
+          import json, sys
+          events = [json.loads(line) for line in sys.stdin if line.strip()]
+          env = [e for e in events if e.get("type") == "env"]
+          assert env, f"no env event in {events!r}"
+          assert env[0]["data"]["python"], env[0]
+          print("OK: Python", env[0]["data"]["python"])
+          '
+
+  packaging:
+    name: Packaging scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install desktop-file-utils
+        run: sudo apt-get update -q && sudo apt-get install -y -q desktop-file-utils
+      - name: shellcheck
+        run: shellcheck packaging/linux/install.sh packaging/macos/build_app.sh
+      - name: desktop-file-validate
+        run: desktop-file-validate packaging/linux/modelcraft.desktop
+      - name: install.sh round trip (fake binary, temporary HOME)
+        run: |
+          HOME="$(mktemp -d)"
+          export HOME
+          mkdir -p target/release
+          printf '#!/bin/sh\necho modelcraft\n' > target/release/modelcraft
+          chmod +x target/release/modelcraft
+          packaging/linux/install.sh
+          test -x "$HOME/.local/bin/modelcraft"
+          test -f "$HOME/.local/share/applications/modelcraft.desktop"
+          test -f "$HOME/.local/share/icons/hicolor/512x512/apps/modelcraft.png"
+          packaging/linux/install.sh --uninstall --purge
+          test ! -e "$HOME/.local/bin/modelcraft"

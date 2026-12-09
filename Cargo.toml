@@ -1,0 +1,59 @@
+[package]
+name = "modelcraft"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "ModelCraft — step-by-step AI model training for beginners, no coding required"
+license = "MIT"
+readme = "README.md"
+default-run = "modelcraft"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "links",
+    "persistence",
+    "wayland",
+    "x11",
+    "wgpu",
+    "glow",
+] }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }  # emoji icons used across the UI
+egui_plot = "0.39"
+egui_extras = { version = "0.38", features = ["image", "file"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+directories = "6"
+rfd = "0.18"
+sysinfo = "0.40"
+ureq = { version = "3", features = ["platform-verifier"] }
+flate2 = "1"
+tar = "0.4"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+sys-locale = "0.3"
+csv = "1.4"
+calamine = "0.40"
+encoding_rs = "0.8"
+open = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+
+# Native-looking title bar for windows on GNOME Wayland (client-side decorations).
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+winit = { version = "0.30.13", default-features = false, features = ["wayland-csd-adwaita"] }
+
+# Icon and version info for ModelCraft.exe.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=ModelCraft
+GenericName=AI Model Trainer
+GenericName[ru]=Обучение нейросетей
+Comment=Train your own AI model step by step — no programming required
+Comment[ru]=Обучите свою нейросеть шаг за шагом — без программирования
+Exec=modelcraft
+TryExec=modelcraft
+Icon=modelcraft
+Terminal=false
+StartupWMClass=modelcraft
+SingleMainWindow=true
+Categories=Development;Education;Science;ArtificialIntelligence;
+Keywords=AI;machine learning;neural network;deep learning;training;fine-tuning;LoRA;LLM;chatbot;classification;dataset;
+Keywords[ru]=ИИ;искусственный интеллект;нейросеть;нейронная сеть;машинное обучение;обучение;дообучение;чат-бот;классификация;датасет;модель;
+Actions=x11;opengl;
+
+[Desktop Action x11]
+Name=Start in X11 mode (XWayland)
+Name[ru]=Запустить в режиме X11 (XWayland)
+Exec=modelcraft --x11
+
+[Desktop Action opengl]
+Name=Start with OpenGL (if the window is black)
+Name[ru]=Запустить с OpenGL (если окно чёрное)
+Exec=modelcraft --gl

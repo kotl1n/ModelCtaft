@@ -1,0 +1,33 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging output (packaging/macos/build_app.sh, release archives)
+/dist/
+*.iconset/
+
+# Local app data when ModelCraft falls back to the current directory
+.modelcraft/
+
+# Scratch / temporary files
+scratch/
+*.tmp
+*.swp
+*~
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

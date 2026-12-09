@@ -1,0 +1,185 @@
+name: Release
+
+# Push a tag like `v0.1.0` (it must match `version` in Cargo.toml) to build
+# all platforms and publish a GitHub Release. A manual run (workflow_dispatch)
+# only builds the archives and keeps them as workflow artifacts.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # aws-lc-sys (TLS for ureq) needs NASM on Windows x86_64; use its bundled
+  # pre-assembled objects instead of installing NASM. No effect on other targets.
+  AWS_LC_SYS_PREBUILT_NASM: "1"
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest available LTS image: the binary then runs on any distro
+          # with glibc >= 2.35 (Ubuntu 22.04, Debian 12, Fedora 36+, …).
+          # Everything else (X11, Wayland, GL, Vulkan) is loaded at runtime.
+          - name: linux-x86_64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          # Static CRT: no "VCRUNTIME140.dll not found" on clean Windows installs.
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            rustflags: -C target-feature=+crt-static
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          # Cross-compiled on the Apple Silicon runner (Intel runners are being retired).
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Determine version
+        id: version
+        run: |
+          crate_version="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [[ "$version" != "$crate_version" && "$version" != "$crate_version"-* ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml version $crate_version"
+              exit 1
+            fi
+          else
+            version="${crate_version}-dev.${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          name="ModelCraft-${VERSION}-${{ matrix.name }}"
+          stage="dist/$name"
+          mkdir -p "$stage/icons/256x256" "$stage/icons/512x512"
+          cp "target/${{ matrix.target }}/release/modelcraft" "$stage/"
+          cp packaging/linux/modelcraft.desktop packaging/linux/install.sh packaging/linux/README.txt "$stage/"
+          cp assets/icon.png "$stage/icons/512x512/modelcraft.png"
+          if [ -f assets/icon-256.png ]; then
+            cp assets/icon-256.png "$stage/icons/256x256/modelcraft.png"
+          else
+            rmdir "$stage/icons/256x256"
+          fi
+          cp LICENSE README.md "$stage/"
+          chmod 755 "$stage/modelcraft" "$stage/install.sh"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          rm -rf "$stage"
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $name = "ModelCraft-$env:VERSION-${{ matrix.name }}"
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/modelcraft.exe" "$stage/ModelCraft.exe"
+          Copy-Item LICENSE, README.md "$stage/"
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
+          Remove-Item -Recurse -Force $stage
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          name="ModelCraft-${VERSION}-${{ matrix.name }}"
+          packaging/macos/build_app.sh \
+            --binary "target/${{ matrix.target }}/release/modelcraft" \
+            --out dist/app \
+            --version "$VERSION"
+          lipo -info dist/app/ModelCraft.app/Contents/MacOS/modelcraft
+          # ditto keeps the bundle structure, permissions and the signature intact.
+          ditto -c -k --keepParent dist/app/ModelCraft.app "dist/$name.zip"
+          rm -rf dist/app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ModelCraft-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ModelCraft-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          body: |
+            ## Скачать / Download
+
+            | Система | Файл | Как запустить |
+            |---|---|---|
+            | **Windows 10/11** (x64) | `…-windows-x86_64.zip` | Распакуйте и запустите `ModelCraft.exe`. Если SmartScreen предупредит — «Подробнее» → «Выполнить в любом случае». |
+            | **Linux** (x86_64) | `…-linux-x86_64.tar.gz` | Распакуйте и выполните `./install.sh` (или просто `./modelcraft`). |
+            | **macOS** Apple Silicon (M1–M4) | `…-macos-arm64.zip` | Распакуйте, перенесите `ModelCraft.app` в «Программы». При первом запуске: «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть». |
+            | **macOS** Intel | `…-macos-x86_64.zip` | То же, что и для Apple Silicon. |
+
+            Python, PyTorch и модели **не нужно** ставить заранее — ModelCraft сам скачает всё необходимое при первом обучении.
+            Python, PyTorch and models do **not** need to be installed — ModelCraft downloads what it needs on first use.
+
+            Инструкция: [docs/USER_GUIDE.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/USER_GUIDE.md) · Контрольные суммы: `SHA256SUMS.txt`
