@@ -1,0 +1,4 @@
+[env]
+# rustls (used for downloads) builds aws-lc; on Windows this uses a prebuilt
+# NASM object instead of requiring NASM to be installed.
+AWS_LC_SYS_PREBUILT_NASM = "1"

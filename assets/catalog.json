@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "task": "chat", "id": "Qwen/Qwen2.5-0.5B-Instruct", "name": "Qwen2.5 · 0.5B",
+      "params": "0.5B", "download_gb": 1.0, "languages": ["RU", "EN", "+27"],
+      "gpu_gb": 3.5, "gpu_4bit_gb": 2.5, "ram_gb": 8, "cpu_friendly": true, "recommended": true,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Маленькая, но умная модель с хорошим русским. Лучший выбор для первого опыта: обучается даже без видеокарты.",
+        "en": "Small but capable, good with many languages. Best first choice: trains even without a GPU."
+      }
+    },
+    {
+      "task": "chat", "id": "HuggingFaceTB/SmolLM2-135M-Instruct", "name": "SmolLM2 · 135M",
+      "params": "135M", "download_gb": 0.27, "languages": ["EN"],
+      "gpu_gb": 1.5, "ram_gb": 4, "cpu_friendly": true, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Крошечная англоязычная модель. Обучается за минуты на любом ПК — идеально, чтобы проверить процесс.",
+        "en": "Tiny English model. Trains in minutes on any PC — perfect to try the whole process."
+      }
+    },
+    {
+      "task": "chat", "id": "HuggingFaceTB/SmolLM2-360M-Instruct", "name": "SmolLM2 · 360M",
+      "params": "360M", "download_gb": 0.72, "languages": ["EN"],
+      "gpu_gb": 2.5, "ram_gb": 6, "cpu_friendly": true, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Компактная англоязычная модель: быстрее Qwen 0.5B, но русский знает плохо.",
+        "en": "Compact English model: faster than Qwen 0.5B, weak in other languages."
+      }
+    },
+    {
+      "task": "chat", "id": "Qwen/Qwen2.5-1.5B-Instruct", "name": "Qwen2.5 · 1.5B",
+      "params": "1.5B", "download_gb": 3.1, "languages": ["RU", "EN", "+27"],
+      "gpu_gb": 7, "gpu_4bit_gb": 4, "ram_gb": 16, "cpu_friendly": false, "recommended": true,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Заметно умнее 0.5B и всё ещё лёгкая. Оптимальна для видеокарт на 6–8 ГБ.",
+        "en": "Noticeably smarter than 0.5B and still light. Sweet spot for 6–8 GB GPUs."
+      }
+    },
+    {
+      "task": "chat", "id": "Qwen/Qwen3-1.7B", "name": "Qwen3 · 1.7B",
+      "params": "1.7B", "download_gb": 3.4, "languages": ["RU", "EN", "+100"],
+      "gpu_gb": 8, "gpu_4bit_gb": 4.5, "ram_gb": 16, "cpu_friendly": false, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Модель нового поколения с поддержкой более 100 языков.",
+        "en": "Newer-generation model covering 100+ languages."
+      }
+    },
+    {
+      "task": "chat", "id": "Qwen/Qwen3-4B", "name": "Qwen3 · 4B",
+      "params": "4B", "download_gb": 8.0, "languages": ["RU", "EN", "+100"],
+      "gpu_gb": 14, "gpu_4bit_gb": 7, "ram_gb": 32, "cpu_friendly": false, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Сильная модель для видеокарт от 8 ГБ (NVIDIA, со сжатием 4-bit) или от 16 ГБ.",
+        "en": "Strong model for 8 GB+ NVIDIA GPUs (with 4-bit) or 16 GB+ GPUs."
+      }
+    },
+    {
+      "task": "chat", "id": "Qwen/Qwen2.5-7B-Instruct", "name": "Qwen2.5 · 7B",
+      "params": "7B", "download_gb": 15.2, "languages": ["RU", "EN", "+27"],
+      "gpu_gb": 22, "gpu_4bit_gb": 10, "ram_gb": 32, "cpu_friendly": false, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Большая модель для мощных видеокарт (от 12 ГБ NVIDIA со сжатием 4-bit).",
+        "en": "Large model for powerful GPUs (12 GB+ NVIDIA with 4-bit)."
+      }
+    },
+
+    {
+      "task": "text_classification", "id": "cointegrated/rubert-tiny2", "name": "ruBERT-tiny2",
+      "params": "29M", "download_gb": 0.12, "languages": ["RU", "EN"],
+      "gpu_gb": 1, "ram_gb": 4, "cpu_friendly": true, "recommended": true,
+      "license": "MIT",
+      "desc": {
+        "ru": "Очень быстрая модель для русского текста. Обучается за пару минут даже на ноутбуке.",
+        "en": "Very fast model for Russian text. Trains in a couple of minutes even on a laptop."
+      }
+    },
+    {
+      "task": "text_classification", "id": "distilbert/distilbert-base-uncased", "name": "DistilBERT (English)",
+      "params": "66M", "download_gb": 0.26, "languages": ["EN"],
+      "gpu_gb": 2, "ram_gb": 6, "cpu_friendly": true, "recommended": true,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Быстрая и проверенная модель для английского текста.",
+        "en": "Fast, battle-tested model for English text."
+      }
+    },
+    {
+      "task": "text_classification", "id": "distilbert/distilbert-base-multilingual-cased", "name": "DistilBERT multilingual",
+      "params": "135M", "download_gb": 0.54, "languages": ["RU", "EN", "+100"],
+      "gpu_gb": 3, "ram_gb": 8, "cpu_friendly": true, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Понимает более 100 языков. Хорош, если тексты на разных языках.",
+        "en": "Understands 100+ languages. Good when your texts are multilingual."
+      }
+    },
+    {
+      "task": "text_classification", "id": "DeepPavlov/rubert-base-cased", "name": "ruBERT base",
+      "params": "180M", "download_gb": 0.71, "languages": ["RU"],
+      "gpu_gb": 4, "ram_gb": 8, "cpu_friendly": false, "recommended": false,
+      "license": "Apache-2.0",
+      "desc": {
+        "ru": "Точнее tiny-версии на сложных русских текстах, но медленнее.",
+        "en": "More accurate than tiny on hard Russian texts, but slower."
+      }
+    },
+    {
+      "task": "text_classification", "id": "FacebookAI/xlm-roberta-base", "name": "XLM-RoBERTa base",
+      "params": "278M", "download_gb": 1.1, "languages": ["RU", "EN", "+98"],
+      "gpu_gb": 5, "ram_gb": 12, "cpu_friendly": false, "recommended": false,
+      "license": "MIT",
+      "desc": {
+        "ru": "Высокое качество на многих языках. Желательна видеокарта.",
+        "en": "High quality across many languages. A GPU is recommended."
+      }
+    },
+
+    {
+      "task": "image_classification", "id": "mobilenet_v3_large", "name": "MobileNet V3",
+      "params": "5.5M", "download_gb": 0.02, "languages": [],
+      "gpu_gb": 1, "ram_gb": 4, "cpu_friendly": true, "recommended": true,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Лёгкая и быстрая сеть — отлично работает без видеокарты и на слабых ПК.",
+        "en": "Light and fast — works great without a GPU and on modest PCs."
+      }
+    },
+    {
+      "task": "image_classification", "id": "efficientnet_b0", "name": "EfficientNet-B0",
+      "params": "5.3M", "download_gb": 0.02, "languages": [],
+      "gpu_gb": 2, "ram_gb": 6, "cpu_friendly": true, "recommended": false,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Хороший баланс точности и скорости.",
+        "en": "Good balance of accuracy and speed."
+      }
+    },
+    {
+      "task": "image_classification", "id": "resnet50", "name": "ResNet-50",
+      "params": "25.6M", "download_gb": 0.1, "languages": [],
+      "gpu_gb": 3, "ram_gb": 8, "cpu_friendly": false, "recommended": false,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Классическая надёжная архитектура. Лучше обучать на видеокарте.",
+        "en": "Classic, reliable architecture. Best trained on a GPU."
+      }
+    },
+    {
+      "task": "image_classification", "id": "convnext_tiny", "name": "ConvNeXt-Tiny",
+      "params": "28.6M", "download_gb": 0.11, "languages": [],
+      "gpu_gb": 4, "ram_gb": 8, "cpu_friendly": false, "recommended": true,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Современная точная модель. Рекомендуем при наличии видеокарты.",
+        "en": "Modern, accurate model. Recommended if you have a GPU."
+      }
+    },
+    {
+      "task": "image_classification", "id": "vit_b_16", "name": "Vision Transformer B/16",
+      "params": "86M", "download_gb": 0.33, "languages": [],
+      "gpu_gb": 6, "ram_gb": 12, "cpu_friendly": false, "recommended": false,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Трансформер для изображений — максимум качества на мощной видеокарте.",
+        "en": "Vision transformer — top quality on a strong GPU."
+      }
+    },
+
+    {
+      "task": "tabular", "id": "hist_gb", "name": "Gradient Boosting",
+      "params": "—", "download_gb": 0, "languages": [],
+      "gpu_gb": 0, "ram_gb": 2, "cpu_friendly": true, "recommended": true,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Самый точный вариант для таблиц в большинстве случаев. Сам справляется с пропусками.",
+        "en": "The most accurate choice for tables in most cases. Handles missing values itself."
+      }
+    },
+    {
+      "task": "tabular", "id": "random_forest", "name": "Random Forest",
+      "params": "—", "download_gb": 0, "languages": [],
+      "gpu_gb": 0, "ram_gb": 2, "cpu_friendly": true, "recommended": false,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "«Лес» из деревьев решений: устойчив к шуму и хорошо работает на небольших таблицах.",
+        "en": "A forest of decision trees: robust to noise, great on small tables."
+      }
+    },
+    {
+      "task": "tabular", "id": "linear", "name": "Linear model",
+      "params": "—", "download_gb": 0, "languages": [],
+      "gpu_gb": 0, "ram_gb": 1, "cpu_friendly": true, "recommended": false,
+      "license": "BSD-3-Clause",
+      "desc": {
+        "ru": "Простая и понятная модель — хорошая отправная точка для сравнения.",
+        "en": "Simple, interpretable model — a good baseline to compare against."
+      }
+    }
+  ]
+}
