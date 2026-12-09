@@ -49,6 +49,12 @@ pub fn pal(ui: &egui::Ui) -> Palette {
     palette(ui.visuals().dark_mode)
 }
 
+/// A status colour that stays readable as text: on the light theme the bright
+/// amber / green / sky tones are darkened, otherwise they wash out on white.
+pub fn text_tone(ui: &egui::Ui, color: Color32) -> Color32 {
+    if ui.visuals().dark_mode { color } else { color.lerp_to_gamma(Color32::BLACK, 0.4) }
+}
+
 fn tune(mut v: Visuals) -> Visuals {
     let dark = v.dark_mode;
     v.selection.bg_fill = ACCENT;

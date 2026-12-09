@@ -66,7 +66,7 @@ pub fn badge(ui: &mut Ui, text: impl Into<String>, color: Color32) -> Response {
         .fill(color.gamma_multiply(0.16))
         .corner_radius(CornerRadius::same(10))
         .inner_margin(Margin::symmetric(8, 2))
-        .show(ui, |ui| ui.label(RichText::new(text).color(color).small()))
+        .show(ui, |ui| ui.label(RichText::new(text).color(crate::theme::text_tone(ui, color)).small()))
         .response
 }
 
@@ -155,7 +155,7 @@ pub fn notice(ui: &mut Ui, color: Color32, icon: &str, add: impl FnOnce(&mut Ui)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
-                ui.label(RichText::new(icon).color(color).size(18.0));
+                ui.label(RichText::new(icon).color(crate::theme::text_tone(ui, color)).size(18.0));
                 ui.vertical(|ui| add(ui));
             });
         });
