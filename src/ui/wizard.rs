@@ -16,10 +16,23 @@ use crate::ui::{step_data, step_model, step_settings, step_task, step_test, step
 
 const NARROW: f32 = 760.0;
 
+/// With the lab panel open, the step list turns into the compact stepper below this width.
+const NARROW_WITH_LAB: f32 = 1320.0;
+
 pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
+    if let Some(id) = draw(ui, app) {
+        crate::ui::lesson::start_lesson(app, &id);
+    }
+}
+
+/// Draws the project screen; returns a lesson to start, if the learner asked for the next one.
+fn draw(ui: &mut Ui, app: &mut ModelCraftApp) -> Option<String> {
     let ModelCraftApp { shared, session, .. } = app;
-    let Some(s) = session.as_mut() else { return };
-    let narrow = ui.available_width() < NARROW;
+    let s = session.as_mut()?;
+    crate::lessons::update(s);
+    let lesson = s.project.lesson.as_ref().and_then(|l| crate::lessons::find(&l.id));
+    let lab = lesson.is_some() && !s.ui.lesson_hidden;
+    let narrow = ui.available_width() < NARROW || (lab && ui.available_width() < NARROW_WITH_LAB);
     let p = theme::pal(ui);
 
     egui::Panel::bottom("wizard_nav")
@@ -42,6 +55,22 @@ pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
                     .stroke(egui::Stroke::new(1.0, p.card_stroke)),
             )
             .show(ui, |ui| step_list(ui, s, shared));
+    }
+
+    if let Some(lesson) = lesson
+        && lab
+    {
+        egui::Panel::right("lesson_panel")
+            .resizable(true)
+            .default_size(380.0)
+            .size_range(300.0..=600.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(p.card)
+                    .inner_margin(egui::Margin::same(14))
+                    .stroke(egui::Stroke::new(1.0, p.card_stroke)),
+            )
+            .show(ui, |ui| crate::ui::lesson::panel(ui, s, lesson));
     }
 
     egui::CentralPanel::default().show(ui, |ui| {
@@ -71,6 +100,7 @@ pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
             });
         });
     });
+    s.ui.start_lesson.take()
 }
 
 fn header(ui: &mut Ui, step: Step) {
@@ -186,6 +216,10 @@ fn nav_bar(ui: &mut Ui, s: &mut ProjectSession) {
             .clicked()
         {
             s.go(Step::from_index(s.step.index() - 1));
+        }
+        if s.project.lesson.is_some() && s.ui.lesson_hidden && ui.button(t("🎓 Лабораторная", "🎓 Lab")).clicked()
+        {
+            s.ui.lesson_hidden = false;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if s.step != Step::Test {

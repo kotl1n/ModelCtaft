@@ -652,7 +652,12 @@ fn export(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, dir: &Path, 
                 None => {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(format!("{}: {}", job.label, job.status));
+                        ui.label(format!(
+                            "{}: {}{}",
+                            job.label,
+                            job.status,
+                            job.progress.map(|p| format!(" {:.0}%", p * 100.0)).unwrap_or_default()
+                        ));
                     });
                 }
                 Some(Ok(path)) => {

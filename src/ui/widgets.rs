@@ -72,12 +72,20 @@ pub fn badge(ui: &mut Ui, text: impl Into<String>, color: Color32) -> Response {
 
 pub fn chip(ui: &mut Ui, text: impl Into<String>) -> Response {
     let p = pal(ui);
-    Frame::new()
-        .fill(p.track)
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::symmetric(8, 2))
-        .show(ui, |ui| ui.label(RichText::new(text.into()).small()))
-        .response
+    // Laid out as one unbreakable piece, so wrapping rows move a whole chip to the next line.
+    let galley = egui::WidgetText::from(RichText::new(text.into()).small()).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Body,
+    );
+    let pad = Vec2::new(8.0, 2.0);
+    let (rect, response) = ui.allocate_exact_size(galley.size() + 2.0 * pad, Sense::hover());
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect_filled(rect, CornerRadius::same(10), p.track);
+        ui.painter().galley(rect.min + pad, galley, ui.visuals().text_color());
+    }
+    response
 }
 
 /// Small "?" with an explanation in plain language on hover.

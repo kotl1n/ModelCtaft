@@ -164,6 +164,8 @@ PACKAGE_NAMES = {
     "safetensors": "safetensors",
     "tokenizers": "tokenizers",
     "huggingface_hub": "huggingface_hub",
+    "datasets": "datasets",
+    "pyarrow": "pyarrow",
 }
 
 # transformers / peft report missing optional dependencies as ImportError("… pip install X …").

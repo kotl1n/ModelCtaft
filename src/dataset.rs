@@ -662,15 +662,44 @@ fn find_column(report: &DataReport, names: &[&str], exclude: &[&str]) -> Option<
             return Some(c.clone());
         }
     }
+    // Then whole words inside the name ("review_text", "ТекстОтзыва"), but not parts of
+    // words: "workclass" is not a "class" column.
     for wanted in names {
-        if wanted.len() >= 4
-            && let Some(c) =
-                report.columns.iter().find(|c| c.to_lowercase().contains(wanted) && !exclude.contains(&c.as_str()))
+        if wanted.chars().count() >= 4
+            && let Some(c) = report
+                .columns
+                .iter()
+                .find(|c| name_words(c).iter().any(|w| w == wanted) && !exclude.contains(&c.as_str()))
         {
             return Some(c.clone());
         }
     }
     None
+}
+
+/// Lower-case words of a column name, split at separators and camelCase humps.
+fn name_words(name: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut prev_lower = false;
+    for ch in name.chars() {
+        if !ch.is_alphanumeric() {
+            if !current.is_empty() {
+                words.push(std::mem::take(&mut current));
+            }
+            prev_lower = false;
+            continue;
+        }
+        if ch.is_uppercase() && prev_lower && !current.is_empty() {
+            words.push(std::mem::take(&mut current));
+        }
+        prev_lower = ch.is_lowercase();
+        current.extend(ch.to_lowercase());
+    }
+    if !current.is_empty() {
+        words.push(current);
+    }
+    words
 }
 
 const TEXT_NAMES: &[&str] = &[
@@ -1019,6 +1048,15 @@ pub fn has_errors(issues: &[Issue]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn column_names_match_whole_words() {
+        assert_eq!(name_words("review_text"), ["review", "text"]);
+        assert_eq!(name_words("ТекстОтзыва"), ["текст", "отзыва"]);
+        assert_eq!(name_words("education.num"), ["education", "num"]);
+        assert_eq!(name_words("workclass"), ["workclass"]);
+        assert_eq!(name_words("HTTPStatus"), ["httpstatus"]);
+    }
 
     fn tmp(name: &str, content: &[u8]) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("mc-ds-{}", std::process::id()));

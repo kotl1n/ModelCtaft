@@ -40,8 +40,18 @@ pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
                 ui.add_space(10.0);
                 how_it_works(ui);
                 ui.add_space(14.0);
+                // Newcomers see the lessons first; returning users see their projects first.
+                let lessons_first = app.home.projects.is_empty();
+                if lessons_first {
+                    crate::ui::lesson::home_section(ui, app);
+                    ui.add_space(14.0);
+                }
                 projects(ui, app);
                 ui.add_space(14.0);
+                if !lessons_first {
+                    crate::ui::lesson::home_section(ui, app);
+                    ui.add_space(14.0);
+                }
                 hardware(ui, &app.shared);
                 ui.add_space(20.0);
             });

@@ -9,7 +9,7 @@ from .events import emit
 PACKAGES = [
     "numpy", "pandas", "scikit-learn", "joblib", "openpyxl", "pillow",
     "torch", "torchvision", "transformers", "tokenizers", "safetensors", "accelerate",
-    "huggingface_hub", "peft", "bitsandbytes", "onnx", "skl2onnx",
+    "huggingface_hub", "peft", "bitsandbytes", "onnx", "skl2onnx", "datasets",
 ]
 
 
