@@ -35,6 +35,12 @@ pub struct SessionUi {
     pub chart_run: Option<String>,
     /// Curves of a past run, cached by run id.
     pub curves: Option<(String, crate::training::Curves)>,
+    /// "Download from Hugging Face" panel on the data step.
+    pub hf_open: bool,
+    pub hf_repo: String,
+    pub hf_config: String,
+    pub hf_split: String,
+    pub hf_max_rows: u32,
 }
 
 impl Default for SessionUi {
@@ -53,21 +59,40 @@ impl Default for SessionUi {
             shown_step: None,
             chart_run: None,
             curves: None,
+            hf_open: false,
+            hf_repo: String::new(),
+            hf_config: String::new(),
+            hf_split: String::new(),
+            hf_max_rows: 0,
         }
     }
 }
 
-pub struct ExportJob {
+/// A short background job that ends with a path: an export, a zip archive or a dataset download.
+pub struct WorkerJob {
     pub label: String,
     proc: Option<WorkerProcess>,
     zip_rx: Option<Receiver<Result<PathBuf, String>>>,
     pub status: String,
+    /// Download progress 0..1, when the worker reports one.
+    pub progress: Option<f32>,
     pub result: Option<Result<PathBuf, FailInfo>>,
 }
 
-impl ExportJob {
+impl WorkerJob {
     pub fn is_running(&self) -> bool {
         self.result.is_none()
+    }
+
+    pub fn cancel(&mut self) {
+        if let Some(proc) = &mut self.proc {
+            proc.kill();
+        }
+        self.result = Some(Err(FailInfo {
+            msg: t("Отменено.", "Cancelled.").into(),
+            code: Some("cancelled".into()),
+            ..Default::default()
+        }));
     }
 
     fn poll(&mut self) {
@@ -79,10 +104,12 @@ impl ExportJob {
         if let Some(proc) = &mut self.proc {
             for msg in proc.poll() {
                 match msg {
-                    WorkerMsg::Event(Event::Stage { msg, .. }) => self.status = msg,
+                    WorkerMsg::Event(Event::Stage { msg, .. }) => {
+                        self.status = msg;
+                        self.progress = None;
+                    }
                     WorkerMsg::Event(Event::Download { done, total, .. }) if total > 0 => {
-                        self.status =
-                            format!("{} {:.0}%", t("Загрузка", "Downloading"), done as f64 * 100.0 / total as f64)
+                        self.progress = Some((done as f64 / total as f64).clamp(0.0, 1.0) as f32);
                     }
                     WorkerMsg::Event(Event::Done { output_dir, .. }) => {
                         self.result = Some(Ok(PathBuf::from(output_dir)))
@@ -112,7 +139,9 @@ pub struct ProjectSession {
     pub issues: Vec<Issue>,
     pub run: Option<TrainRun>,
     pub serve: Option<ServeSession>,
-    pub export: Option<ExportJob>,
+    pub export: Option<WorkerJob>,
+    /// Download of a Hugging Face dataset (data step).
+    pub fetch: Option<WorkerJob>,
     pub selected_run: Option<String>,
     pub ui: SessionUi,
     /// The step to return to once the (asynchronous) data check has finished.
@@ -132,6 +161,7 @@ impl ProjectSession {
             run: None,
             serve: None,
             export: None,
+            fetch: None,
             ui: SessionUi::default(),
             resume_step: None,
         };
@@ -467,11 +497,49 @@ impl ProjectSession {
             Some(shared.ctx.clone()),
         ) {
             Ok(proc) => {
-                self.export = Some(ExportJob {
+                self.export = Some(WorkerJob {
                     label,
                     proc: Some(proc),
                     zip_rx: None,
                     status: t("Подготовка…", "Preparing…").into(),
+                    progress: None,
+                    result: None,
+                })
+            }
+            Err(e) => shared.toast(ToastKind::Error, e.to_string()),
+        }
+    }
+
+    /// Downloads a dataset from the Hugging Face Hub into the project's data folder.
+    pub fn start_fetch(&mut self, repo: &str, config: &str, split: &str, max_rows: u32, shared: &mut Shared) {
+        let out = self.project.data_dir().join("huggingface");
+        let out_s = out.to_string_lossy().to_string();
+        let max_rows = max_rows.to_string();
+        let mut args = vec![
+            "fetch-dataset",
+            "--repo",
+            repo.trim(),
+            "--out-dir",
+            &out_s,
+            "--task",
+            self.task().api_name(),
+            "--max-rows",
+            &max_rows,
+        ];
+        if !config.trim().is_empty() {
+            args.extend(["--config", config.trim()]);
+        }
+        if !split.trim().is_empty() {
+            args.extend(["--split", split.trim()]);
+        }
+        match WorkerProcess::spawn(&shared.launcher(), &args, None, Some(shared.ctx.clone())) {
+            Ok(proc) => {
+                self.fetch = Some(WorkerJob {
+                    label: repo.trim().to_string(),
+                    proc: Some(proc),
+                    zip_rx: None,
+                    status: t("Подключаемся к Hugging Face…", "Connecting to Hugging Face…").into(),
+                    progress: None,
                     result: None,
                 })
             }
@@ -488,11 +556,12 @@ impl ProjectSession {
             let _ = tx.send(r);
             ctx.request_repaint();
         });
-        self.export = Some(ExportJob {
+        self.export = Some(WorkerJob {
             label: t("Архив .zip", "Zip archive").into(),
             proc: None,
             zip_rx: Some(rx),
             status: t("Упаковываем…", "Packing…").into(),
+            progress: None,
             result: None,
         });
     }
@@ -532,6 +601,19 @@ impl ProjectSession {
         if let Some(s) = &mut self.serve {
             s.poll();
         }
+        if let Some(f) = &mut self.fetch {
+            let was = f.is_running();
+            f.poll();
+            if was
+                && !f.is_running()
+                && let Some(Ok(path)) = f.result.clone()
+            {
+                self.fetch = None;
+                self.ui.hf_open = false;
+                self.set_data_path(path, shared);
+                shared.toast(ToastKind::Ok, t("Набор данных скачан ✔", "Dataset downloaded ✔"));
+            }
+        }
         if let Some(e) = &mut self.export {
             let was = e.is_running();
             e.poll();
@@ -551,6 +633,11 @@ impl ProjectSession {
 
     pub fn shutdown(&mut self) {
         self.stop_playground();
+        if let Some(f) = &mut self.fetch
+            && f.is_running()
+        {
+            f.cancel();
+        }
         if let Some(run) = &mut self.run
             && run.is_running()
         {

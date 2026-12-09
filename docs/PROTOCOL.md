@@ -8,6 +8,8 @@ python -u -m modelcraft_worker env
 python -u -m modelcraft_worker train  --config <run_dir>/config.json
 python -u -m modelcraft_worker serve  --model-dir <run_dir>/model
 python -u -m modelcraft_worker export --model-dir <run_dir>/model --format <fmt>
+python -u -m modelcraft_worker fetch-dataset --repo <автор/набор> --out-dir <project>/data/huggingface \
+       --task <task> [--config C] [--split S] [--max-rows N] [--stop-file F]
 ```
 
 * `stdout` — только JSON-события (воркер подменяет `sys.stdout` на `stderr`,
@@ -132,3 +134,20 @@ python -u -m modelcraft_worker export --model-dir <run_dir>/model --format <fmt>
 | tabular | `onnx` | `<model>/model.onnx` (нужен пакет `skl2onnx` → ошибка `missing_package`) |
 
 По завершении — `{"type":"done","output_dir":"<путь к результату>","metrics":{},"stopped":false}`.
+
+## 6. `fetch-dataset`
+
+Скачивает набор с Hugging Face Hub (пакет `datasets`) и сохраняет его так, как ModelCraft читает
+обычные файлы. События: `stage` (`download`, `convert`), `download` (`done`/`total` в байтах, а при
+сохранении картинок — в штуках), `log`, затем
+`{"type":"done","output_dir":"<файл или папка>","metrics":{"rows":N},"stopped":false}`.
+
+| Что в наборе | Результат |
+|--------------|-----------|
+| картинки (`Image`) + класс (`ClassLabel` или столбец `label`…) | папка `<repo>-<split>/<класс>/000123.png` |
+| чат: столбец `messages` / `conversations` (список или «словарь списков», роли `user`/`human`/`gpt`…) | `<repo>-<split>.jsonl` с `{"messages":[…]}` |
+| остальное | `<repo>-<split>.csv`: только простые столбцы, `ClassLabel` → названия, `label` при наличии `label_text` убирается |
+
+Если `--max-rows` меньше размера набора, берётся случайная выборка (`shuffle(seed=42)`).
+Ошибки: `not_found`, `gated`, `network`, `data`, `missing_package` (`datasets`).
+

@@ -18,6 +18,10 @@ pub fn show(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
     ui.add_space(8.0);
     source(ui, s, shared);
     ui.add_space(8.0);
+    if s.ui.hf_open || s.fetch.is_some() {
+        hf_panel(ui, s, shared);
+        ui.add_space(8.0);
+    }
 
     if s.inspecting() {
         card(ui, |ui| {
@@ -218,7 +222,7 @@ fn source(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
             small_muted(ui, t("или", "or"));
             ui.horizontal(|ui| {
                 // Center the button row.
-                let w = 520.0f32.min(ui.available_width());
+                let w = 660.0f32.min(ui.available_width());
                 ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
                 let wants_folder = task == TaskKind::ImageClassification;
                 if !wants_folder && ui.button(t("📄 Выбрать файл…", "📄 Choose file…")).clicked() {
@@ -248,6 +252,16 @@ fn source(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
                 {
                     s.use_demo(shared);
                 }
+                if ui
+                    .selectable_label(s.ui.hf_open, t("🌐 С Hugging Face", "🌐 From Hugging Face"))
+                    .on_hover_text(t(
+                        "Скачать готовый открытый набор данных из каталога huggingface.co",
+                        "Download a ready open dataset from the huggingface.co catalog",
+                    ))
+                    .clicked()
+                {
+                    s.ui.hf_open = !s.ui.hf_open;
+                }
             });
         });
         ui.add_space(6.0);
@@ -272,6 +286,210 @@ fn source(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
                     s.set_data_path(cleaned.into(), shared);
                 }
             }
+        });
+    });
+}
+
+/// Ready datasets that are small, open and convert cleanly: (id, Russian note, English note).
+fn hf_suggestions(task: TaskKind) -> &'static [(&'static str, &'static str, &'static str)] {
+    match task {
+        TaskKind::Tabular => &[
+            (
+                "scikit-learn/iris",
+                "вид ириса по размерам цветка · 150 строк",
+                "iris species from flower sizes · 150 rows",
+            ),
+            (
+                "scikit-learn/adult-census-income",
+                "доход выше 50 тыс. $ по данным переписи · 32 тыс. строк",
+                "income above $50K from census data · 32K rows",
+            ),
+        ],
+        TaskKind::TextClassification => &[
+            (
+                "ai-forever/kinopoisk-sentiment-classification",
+                "отзывы «Кинопоиска»: хороший / нейтральный / плохой · RU",
+                "Kinopoisk film reviews: good / neutral / bad · RU",
+            ),
+            (
+                "dair-ai/emotion",
+                "эмоция короткого сообщения, 6 классов · EN",
+                "emotion of a short message, 6 classes · EN",
+            ),
+            ("stanfordnlp/imdb", "отзывы о фильмах IMDb: + / − · EN", "IMDb film reviews: + / − · EN"),
+        ],
+        TaskKind::ImageClassification => &[
+            ("ylecun/mnist", "рукописные цифры 0–9", "handwritten digits 0–9"),
+            ("zalando-datasets/fashion_mnist", "10 видов одежды, чёрно-белые", "10 kinds of clothing, greyscale"),
+            ("uoft-cs/cifar10", "самолёты, кошки, корабли… — 10 классов", "planes, cats, ships… — 10 classes"),
+        ],
+        TaskKind::Chat => &[
+            ("IlyaGusev/ru_turbo_saiga", "диалоги с ассистентом · RU", "assistant conversations · RU"),
+            (
+                "HuggingFaceH4/no_robots",
+                "инструкции и ответы, написанные людьми · EN",
+                "human-written instructions and answers · EN",
+            ),
+            ("databricks/databricks-dolly-15k", "вопрос — ответ · EN", "question — answer · EN"),
+        ],
+    }
+}
+
+fn hf_browse_url(task: TaskKind) -> &'static str {
+    match task {
+        TaskKind::Tabular => "https://huggingface.co/datasets?modality=modality:tabular&sort=trending",
+        TaskKind::TextClassification => {
+            "https://huggingface.co/datasets?task_categories=task_categories:text-classification&sort=trending"
+        }
+        TaskKind::ImageClassification => {
+            "https://huggingface.co/datasets?task_categories=task_categories:image-classification&sort=trending"
+        }
+        TaskKind::Chat => {
+            "https://huggingface.co/datasets?task_categories=task_categories:text-generation&sort=trending"
+        }
+    }
+}
+
+fn default_max_rows(task: TaskKind) -> u32 {
+    match task {
+        TaskKind::Tabular => 20_000,
+        TaskKind::TextClassification => 5_000,
+        TaskKind::ImageClassification | TaskKind::Chat => 2_000,
+    }
+}
+
+/// "Download from Hugging Face": pick a ready dataset or enter any id, then it is saved
+/// as an ordinary file in the project and checked like a file picked by hand.
+fn hf_panel(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
+    let task = s.task();
+    if s.ui.hf_max_rows == 0 {
+        s.ui.hf_max_rows = default_max_rows(task);
+    }
+    card(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t("🌐 Набор данных с Hugging Face", "🌐 Dataset from Hugging Face")).strong());
+            help(ui, t(
+                "Hugging Face — крупнейший открытый каталог моделей и наборов данных. ModelCraft скачает набор, сохранит его обычным файлом в папке проекта и сразу проверит.",
+                "Hugging Face is the largest open catalog of models and datasets. ModelCraft downloads the dataset, saves it as an ordinary file in the project folder and checks it right away.",
+            ));
+        });
+        ui.add_space(4.0);
+
+        // The download runs in Python and needs the `datasets` package.
+        let has_datasets =
+            shared.env.has(crate::python_env::Profile::Base) && shared.env.packages.contains_key("datasets");
+        if !has_datasets {
+            if shared.installing() || shared.env_checking() || !shared.env.checked {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(t("Готовим Python…", "Preparing Python…"));
+                });
+            } else {
+                widgets::notice(ui, INFO, "ℹ", |ui| {
+                    ui.label(t(
+                        "Для загрузки нужен Python-пакет datasets (≈ 50 МБ). Он установится один раз.",
+                        "Downloading needs the Python package “datasets” (≈ 50 MB). It is installed once.",
+                    ));
+                    if widgets::primary_button(ui, t("⬇ Установить", "⬇ Install")).clicked() {
+                        shared.start_install(vec![crate::python_env::Profile::Base], vec!["datasets".into()]);
+                    }
+                });
+            }
+            return;
+        }
+
+        let running = s.fetch.as_ref().is_some_and(|f| f.is_running());
+        small_muted(ui, t("Готовые наборы для этой задачи:", "Ready datasets for this task:"));
+        for (id, ru, en) in hf_suggestions(task) {
+            ui.horizontal(|ui| {
+                if ui.add_enabled(!running, egui::Button::new(*id).small()).clicked() {
+                    s.ui.hf_repo = (*id).to_string();
+                    s.ui.hf_config.clear();
+                    s.ui.hf_split.clear();
+                }
+                small_muted(ui, if i18n::is_ru() { *ru } else { *en });
+            });
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label(t("Набор:", "Dataset:"));
+            ui.add_enabled(
+                !running,
+                egui::TextEdit::singleline(&mut s.ui.hf_repo)
+                    .hint_text(t("автор/набор или ссылка на страницу", "author/dataset or a page link"))
+                    .desired_width((ui.available_width() - 250.0).max(180.0)),
+            );
+            let ready = !s.ui.hf_repo.trim().is_empty() && !running;
+            if ui.add_enabled(ready, egui::Button::new(t("⬇ Скачать", "⬇ Download"))).clicked() {
+                let (repo, config, split, max) =
+                    (s.ui.hf_repo.clone(), s.ui.hf_config.clone(), s.ui.hf_split.clone(), s.ui.hf_max_rows);
+                s.start_fetch(&repo, &config, &split, max, shared);
+            }
+            if ui.button(t("🔎 Найти ещё", "🔎 Find more")).on_hover_text(hf_browse_url(task)).clicked() {
+                let _ = open::that_detached(hf_browse_url(task));
+            }
+        });
+        let mut cancel = false;
+        let mut install: Option<String> = None;
+        if let Some(job) = &s.fetch {
+            ui.add_space(6.0);
+            match &job.result {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(&job.status);
+                        if ui.button(t("Отмена", "Cancel")).clicked() {
+                            cancel = true;
+                        }
+                    });
+                    if let Some(p) = job.progress {
+                        widgets::progress(ui, p, format!("{:.0}%", p * 100.0));
+                    }
+                }
+                Some(Err(f)) if f.code.as_deref() == Some("cancelled") => {
+                    small_muted(ui, &f.msg);
+                }
+                Some(Err(f)) => {
+                    widgets::notice(ui, ERR, "✖", |ui| {
+                        ui.label(&f.msg);
+                        if let Some(h) = &f.hint {
+                            small_muted(ui, h);
+                        }
+                        if let Some(pkg) = &f.package
+                            && widgets::primary_button(ui, &tf!("⬇ Установить {}", "⬇ Install {}", pkg)).clicked()
+                        {
+                            install = Some(pkg.clone());
+                        }
+                    });
+                }
+                Some(Ok(_)) => {}
+            }
+        }
+        if cancel && let Some(job) = &mut s.fetch {
+            job.cancel();
+        }
+        if let Some(pkg) = install {
+            shared.start_install(vec![crate::python_env::Profile::Base], vec![pkg]);
+            s.fetch = None;
+        }
+        ui.collapsing(t("Дополнительно", "More options"), |ui| {
+            egui::Grid::new("hf_opts").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+                ui.label(t("Не больше примеров:", "At most examples:"));
+                ui.horizontal(|ui| {
+                    ui.add(egui::DragValue::new(&mut s.ui.hf_max_rows).range(100..=500_000).speed(50));
+                    help(ui, t(
+                        "Большие наборы обрезаются до этого числа случайных примеров: так обучение не растянется на часы.",
+                        "Large datasets are cut down to this many random examples, so training does not take hours.",
+                    ));
+                });
+                ui.end_row();
+                ui.label(t("Вариант (config):", "Subset (config):"));
+                ui.add(egui::TextEdit::singleline(&mut s.ui.hf_config).hint_text(t("по умолчанию", "default")));
+                ui.end_row();
+                ui.label(t("Часть (split):", "Split:"));
+                ui.add(egui::TextEdit::singleline(&mut s.ui.hf_split).hint_text("train"));
+                ui.end_row();
+            });
         });
     });
 }

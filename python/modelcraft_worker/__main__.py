@@ -5,6 +5,8 @@ Commands
     train  --config run.json         train a model
     serve  --model-dir DIR           load a model, answer requests from stdin
     export --model-dir DIR --format  convert a trained model (merged, onnx…)
+    fetch-dataset --repo ID --out-dir DIR --task TASK
+                                     download a Hugging Face dataset as CSV / JSONL / image folders
 """
 
 import argparse
@@ -26,6 +28,14 @@ def main(argv=None) -> int:
     p_export = sub.add_parser("export")
     p_export.add_argument("--model-dir", required=True)
     p_export.add_argument("--format", required=True)
+    p_fetch = sub.add_parser("fetch-dataset")
+    p_fetch.add_argument("--repo", required=True)
+    p_fetch.add_argument("--out-dir", required=True)
+    p_fetch.add_argument("--task", required=True)
+    p_fetch.add_argument("--config", default="")
+    p_fetch.add_argument("--split", default="")
+    p_fetch.add_argument("--max-rows", type=int, default=0)
+    p_fetch.add_argument("--stop-file", default=None)
     args = parser.parse_args(argv)
 
     try:
@@ -45,6 +55,12 @@ def main(argv=None) -> int:
             from . import export
 
             export.run(args.model_dir, args.format)
+        elif args.cmd == "fetch-dataset":
+            from . import fetch_dataset
+            from .events import Stopper
+
+            fetch_dataset.run(args.repo, args.out_dir, args.task, args.config, args.split, args.max_rows,
+                              Stopper(args.stop_file))
         return 0
     except KeyboardInterrupt:
         return 130

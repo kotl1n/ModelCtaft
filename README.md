@@ -35,6 +35,10 @@ ModelCraft — настольное приложение для Windows, Linux �
   ⚠ будет долго / ✖ не хватит памяти. Лучшая модель предлагается автоматически.
 - **Примеры данных в один клик** — «✨ Взять пример»: таблица студентов, отзывы о товарах,
   бот кофейни «Лунный кофе», картинки с фигурами. Можно пройти весь путь, не имея своих данных.
+- **Наборы данных с Hugging Face** — «🌐 С Hugging Face»: готовые подборки под каждую задачу
+  (отзывы «Кинопоиска», рукописные цифры MNIST, диалоги на русском…) или любой набор по названию.
+  ModelCraft скачает его, возьмёт случайную часть нужного размера и сохранит обычным CSV / JSONL /
+  папками с картинками. Модели тоже берутся с Hugging Face: из каталога или любая по `автор/модель`.
 - **Проверка данных до обучения**: формат, кодировка (в том числе CSV из русского Excel в
   Windows-1251), разделитель, предпросмотр, автоподбор столбцов, баланс категорий и понятные
   сообщения о проблемах.
@@ -254,7 +258,7 @@ fits your hardware and explains every step in plain language.
   text classification (ruBERT-tiny2, DistilBERT, XLM-R…), image recognition (MobileNet V3,
   EfficientNet, ResNet-50, ConvNeXt, ViT) and table prediction (gradient boosting, random forest,
   linear models).
-- **Beginner-friendly:** one-click example datasets, data validation with friendly messages,
+- **Beginner-friendly:** one-click example datasets, Hugging Face datasets and models by name, data validation with friendly messages,
   presets instead of hyper-parameters, live charts with interpretation, automatic fixes for
   common errors (e.g. out of memory), a playground to try the model, export to zip / ONNX /
   Ollama.
