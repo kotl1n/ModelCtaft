@@ -86,9 +86,11 @@ fn summary(ui: &mut Ui, s: &ProjectSession, shared: &Shared) {
     let model_name =
         shared.catalog.find(&s.project.model_id).map(|m| m.name.clone()).unwrap_or_else(|| s.project.model_id.clone());
     let device = match (c.device, shared.hardware.as_ref().map(|h| h.accel)) {
-        (DevicePref::Cpu, _) | (_, Some(Accelerator::Cpu)) => t("процессоре", "the CPU").to_string(),
-        (_, Some(a)) => a.label().to_string(),
-        _ => "…".into(),
+        (DevicePref::Cpu, _) | (_, Some(Accelerator::Cpu)) => {
+            t("Обучение пойдёт на процессоре.", "Training runs on the CPU.").to_string()
+        }
+        (_, Some(a)) => tf!("Обучение пойдёт на видеокарте: {}.", "Training runs on the GPU: {}.", a.label()),
+        _ => String::new(),
     };
     title(ui, t("Что произойдёт", "What will happen"));
     card(ui, |ui| {
@@ -115,7 +117,7 @@ fn summary(ui: &mut Ui, s: &ProjectSession, shared: &Shared) {
             i18n::count_examples(val)
         ));
         if task != TaskKind::Tabular {
-            ui.label(tf!("Устройство: {}.", "Device: {}.", device));
+            ui.label(device.as_str());
         }
         if task == TaskKind::Chat {
             small_muted(

@@ -139,48 +139,60 @@ fn projects(ui: &mut Ui, app: &mut ModelCraftApp) {
     for row in app.home.projects.chunks(cols) {
         ui.horizontal_top(|ui| {
             for p in row {
-                widgets::card_frame(ui).show(ui, |ui| {
-                    ui.set_width(width - 34.0);
-                    ui.horizontal(|ui| {
-                        let icon = p.task.map(|t| t.icon()).unwrap_or("🆕");
-                        ui.label(RichText::new(icon).size(22.0));
-                        ui.vertical(|ui| {
-                            ui.add(egui::Label::new(RichText::new(&p.name).strong()).truncate());
-                            small_muted(ui, p.task.map(|t| t.title()).unwrap_or(t("Задача не выбрана", "No task yet")));
+                // Cards sit in a row, but each card's content flows top-down.
+                let column = egui::UiBuilder::new().layout(egui::Layout::top_down(egui::Align::Min));
+                ui.scope_builder(column, |ui| {
+                    widgets::card_frame(ui).show(ui, |ui| {
+                        ui.set_width(width - 34.0);
+                        ui.horizontal(|ui| {
+                            let icon = p.task.map(|t| t.icon()).unwrap_or("🆕");
+                            ui.label(RichText::new(icon).size(22.0));
+                            ui.vertical(|ui| {
+                                ui.add(egui::Label::new(RichText::new(&p.name).strong()).truncate());
+                                small_muted(
+                                    ui,
+                                    p.task.map(|t| t.title()).unwrap_or(t("Задача не выбрана", "No task yet")),
+                                );
+                            });
                         });
-                    });
-                    if !p.model_id.is_empty() {
-                        ui.add(egui::Label::new(RichText::new(format!("📦 {}", p.model_id)).small()).truncate());
-                    }
-                    ui.horizontal(|ui| {
-                        match p.runs.last() {
-                            Some(r) => {
-                                let color = match r.status {
-                                    RunStatus::Done => OK,
-                                    RunStatus::Stopped | RunStatus::Running => WARN,
-                                    RunStatus::Failed => theme::ERR,
-                                };
-                                badge(ui, r.status.label(), color);
+                        if !p.model_id.is_empty() {
+                            let name =
+                                app.shared.catalog.find(&p.model_id).map(|m| m.name.as_str()).unwrap_or(&p.model_id);
+                            ui.add(egui::Label::new(RichText::new(format!("📦 {name}")).small()).truncate());
+                        }
+                        ui.horizontal(|ui| {
+                            match p.runs.last() {
+                                Some(r) => {
+                                    let color = match r.status {
+                                        RunStatus::Done => OK,
+                                        RunStatus::Stopped | RunStatus::Running => WARN,
+                                        RunStatus::Failed => theme::ERR,
+                                    };
+                                    badge(ui, r.status.label(), color);
+                                }
+                                None => {
+                                    badge(ui, format!("{} {}/6", t("шаг", "step"), p.step.index() + 1), ACCENT);
+                                }
                             }
-                            None => {
-                                badge(ui, format!("{} {}/6", t("шаг", "step"), p.step.index() + 1), ACCENT);
+                            small_muted(ui, p.modified.format("%d.%m.%Y %H:%M").to_string());
+                        });
+                        ui.horizontal(|ui| {
+                            if widgets::primary_button(ui, t("Открыть", "Open")).clicked() {
+                                open = Some(p.clone());
                             }
-                        }
-                        small_muted(ui, p.modified.format("%d.%m.%Y %H:%M").to_string());
-                    });
-                    ui.horizontal(|ui| {
-                        if widgets::primary_button(ui, t("Открыть", "Open")).clicked() {
-                            open = Some(p.clone());
-                        }
-                        if ui.button("📂").on_hover_text(t("Открыть папку проекта", "Open project folder")).clicked()
-                        {
-                            let _ = open::that_detached(&p.dir);
-                        }
-                        if ui.button("🗑").on_hover_text(t("Удалить проект", "Delete project")).clicked()
-                        {
-                            delete = Some(p.clone());
-                        }
-                    });
+                            if ui
+                                .button("📂")
+                                .on_hover_text(t("Открыть папку проекта", "Open project folder"))
+                                .clicked()
+                            {
+                                let _ = open::that_detached(&p.dir);
+                            }
+                            if ui.button("🗑").on_hover_text(t("Удалить проект", "Delete project")).clicked()
+                            {
+                                delete = Some(p.clone());
+                            }
+                        });
+                    })
                 });
             }
         });

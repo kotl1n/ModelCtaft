@@ -60,10 +60,9 @@ impl Step {
                 "Choose a training mode — or keep the recommended one",
             ),
             Step::Train => t("Запустите обучение и наблюдайте за прогрессом", "Start training and watch the progress"),
-            Step::Test => t(
-                "Поговорите с моделью, проверьте её и сохраните результат",
-                "Try the model, check it and save the result",
-            ),
+            Step::Test => {
+                t("Попробуйте модель в деле и сохраните результат", "Try the model, check it and save the result")
+            }
         }
     }
 }

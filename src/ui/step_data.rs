@@ -514,17 +514,30 @@ fn preview(ui: &mut Ui, report: &DataReport) {
     ui.add_space(8.0);
     title(ui, t("Первые строки", "First rows"));
     card(ui, |ui| {
+        // Few columns (e.g. question/answer) share the full width; many scroll sideways.
+        let n = report.columns.len().max(1) as f32;
+        let width = ((ui.available_width() - 12.0 * (n - 1.0)) / n).clamp(110.0, 480.0);
+        let cell = |ui: &mut Ui, text: RichText| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(width, 20.0),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_width(width);
+                    ui.add(egui::Label::new(text).truncate())
+                },
+            )
+            .inner
+        };
         egui::ScrollArea::horizontal().id_salt("preview").show(ui, |ui| {
             egui::Grid::new("preview_grid").striped(true).spacing([12.0, 4.0]).show(ui, |ui| {
                 for c in &report.columns {
-                    ui.add_sized([150.0, 20.0], egui::Label::new(RichText::new(c).strong()).truncate());
+                    cell(ui, RichText::new(c).strong());
                 }
                 ui.end_row();
                 for row in report.table.iter().take(8) {
                     for i in 0..report.columns.len() {
                         let v = row.get(i).map(|s| s.replace('\n', " ")).unwrap_or_default();
-                        ui.add_sized([150.0, 20.0], egui::Label::new(v).truncate())
-                            .on_hover_text(row.get(i).cloned().unwrap_or_default());
+                        cell(ui, RichText::new(v)).on_hover_text(row.get(i).cloned().unwrap_or_default());
                     }
                     ui.end_row();
                 }

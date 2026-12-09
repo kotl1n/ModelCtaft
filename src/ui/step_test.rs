@@ -292,7 +292,7 @@ fn playground(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, meta: &V
             ui.colored_label(ERR, e);
         }
         match task {
-            TaskKind::Chat => chat(ui, s),
+            TaskKind::Chat => chat(ui, s, meta),
             TaskKind::TextClassification => text_predict(ui, s),
             TaskKind::ImageClassification => image_predict(ui, s, shared),
             TaskKind::Tabular => table_predict(ui, s, meta),
@@ -300,17 +300,26 @@ fn playground(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, meta: &V
     });
 }
 
-fn chat(ui: &mut Ui, s: &mut ProjectSession) {
+fn chat(ui: &mut Ui, s: &mut ProjectSession, meta: &Value) {
     let Some(serve) = &mut s.serve else { return };
     let p = theme::pal(ui);
+    // A model trained on plain documents continues text instead of answering in a dialogue.
+    let text_mode = meta.get("layout").and_then(Value::as_str) == Some("text");
     egui::ScrollArea::vertical().id_salt("chat").max_height(380.0).stick_to_bottom(true).show(ui, |ui| {
         if serve.chat.is_empty() {
             small_muted(
                 ui,
-                t(
-                    "Напишите сообщение — например, вопрос из вашей темы, которого не было в данных.",
-                    "Write a message — e.g. a question from your topic that was not in the data.",
-                ),
+                if text_mode {
+                    t(
+                        "Модель училась на ваших текстах: напишите начало фразы, и она продолжит его в том же стиле.",
+                        "The model learned from your documents: write the start of a sentence and it continues in the same style.",
+                    )
+                } else {
+                    t(
+                        "Напишите сообщение — например, вопрос из вашей темы, которого не было в данных.",
+                        "Write a message — e.g. a question from your topic that was not in the data.",
+                    )
+                },
             );
         }
         let width = ui.available_width();
@@ -354,14 +363,29 @@ fn chat(ui: &mut Ui, s: &mut ProjectSession) {
     ui.horizontal(|ui| {
         let resp = ui.add(
             egui::TextEdit::singleline(&mut s.ui.chat_input)
-                .hint_text(t("Ваше сообщение…", "Your message…"))
+                .hint_text(if text_mode {
+                    t("Начало текста…", "Start of the text…")
+                } else {
+                    t("Ваше сообщение…", "Your message…")
+                })
                 .desired_width(ui.available_width() - 120.0),
         );
         if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             send = true;
             resp.request_focus();
         }
-        if ui.add_enabled(!busy, egui::Button::new(t("Отправить ➤", "Send ➤")).fill(ACCENT)).clicked() {
+        if ui
+            .add_enabled(
+                !busy,
+                egui::Button::new(if text_mode {
+                    t("Продолжить ➤", "Continue ➤")
+                } else {
+                    t("Отправить ➤", "Send ➤")
+                })
+                .fill(ACCENT),
+            )
+            .clicked()
+        {
             send = true;
         }
     });
@@ -562,10 +586,11 @@ fn export(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, dir: &Path, 
             }
             if ui.add_enabled(!busy, egui::Button::new(t("📦 Сохранить как .zip…", "📦 Save as .zip…"))).clicked() {
                 let name = format!("{}-model.zip", crate::paths::slugify(&s.project.name));
+                let opened = std::time::Instant::now();
                 if let Some(dest) = rfd::FileDialog::new().set_file_name(&name).add_filter("ZIP", &["zip"]).save_file() {
                     s.start_zip(dest, shared);
-                } else {
-                    // No dialog available: save next to the project.
+                } else if opened.elapsed() < std::time::Duration::from_millis(250) {
+                    // The dialog could not open at all (e.g. no XDG portal): save next to the project.
                     let dest = s.project.dir.join(&name);
                     s.start_zip(dest, shared);
                 }
@@ -584,11 +609,24 @@ fn export(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, dir: &Path, 
                     }
                 }
                 _ => {
-                    if ui
-                        .add_enabled(!busy, egui::Button::new(t("📦 Экспорт в ONNX", "📦 Export to ONNX")))
+                    // skl2onnx cannot convert gradient boosting that splits on categories natively.
+                    let onnx_blocked = meta.get("model_id").and_then(Value::as_str) == Some("hist_gb")
+                        && meta
+                            .get("features")
+                            .and_then(Value::as_array)
+                            .is_some_and(|f| f.iter().any(|f| f.get("kind").and_then(Value::as_str) == Some("cat")));
+                    let resp = ui
+                        .add_enabled(!busy && !onnx_blocked, egui::Button::new(t("📦 Экспорт в ONNX", "📦 Export to ONNX")))
                         .on_hover_text(t("Универсальный формат: работает в C#, C++, JavaScript, на телефонах.", "A universal format: works from C#, C++, JavaScript, on phones."))
-                        .clicked()
-                    {
+                        .on_disabled_hover_text(if onnx_blocked {
+                            t(
+                                "ONNX недоступен для Gradient Boosting с текстовыми столбцами-категориями. Чтобы получить ONNX, обучите «Random Forest» или линейную модель.",
+                                "ONNX is not available for Gradient Boosting with category columns. Train “Random Forest” or the linear model to get ONNX.",
+                            )
+                        } else {
+                            t("Подождите, идёт сохранение.", "Please wait, saving is in progress.")
+                        });
+                    if resp.clicked() {
                         s.start_export("onnx", "ONNX".into(), shared);
                     }
                 }
