@@ -305,7 +305,15 @@ fn chat(ui: &mut Ui, s: &mut ProjectSession, meta: &Value) {
     let p = theme::pal(ui);
     // A model trained on plain documents continues text instead of answering in a dialogue.
     let text_mode = meta.get("layout").and_then(Value::as_str) == Some("text");
-    egui::ScrollArea::vertical().id_salt("chat").max_height(380.0).stick_to_bottom(true).show(ui, |ui| {
+    let width = ui.available_width();
+    egui::ScrollArea::vertical()
+        .id_salt("chat")
+        .auto_shrink([false, true])
+        .min_scrolled_height(280.0)
+        .max_height(420.0)
+        .stick_to_bottom(true)
+        .show(ui, |ui| {
+        ui.set_max_width(width);
         if serve.chat.is_empty() {
             small_muted(
                 ui,
@@ -322,35 +330,20 @@ fn chat(ui: &mut Ui, s: &mut ProjectSession, meta: &Value) {
                 },
             );
         }
-        let width = ui.available_width();
+        let gap = ui.spacing().item_spacing.x;
         for m in &serve.chat {
-            let user = m.role == "user";
-            let layout = if user {
-                egui::Layout::right_to_left(egui::Align::Min)
-            } else {
-                egui::Layout::left_to_right(egui::Align::Min)
-            };
-            ui.with_layout(layout, |ui| {
-                ui.horizontal_top(|ui| {
-                    bubble(
-                        ui,
-                        if user { ACCENT } else { p.track },
-                        user,
-                        width * 0.7,
-                        if user { None } else { Some(t("дообученная", "fine-tuned")) },
-                        &m.content,
-                    );
-                    if let Some(base) = &m.base_content {
-                        bubble(
-                            ui,
-                            p.card_stroke,
-                            false,
-                            width * 0.45,
-                            Some(t("исходная модель", "original model")),
-                            base,
-                        );
-                    }
-                });
+            if m.role == "user" {
+                // The user's messages on the right, like in any messenger.
+                bubble(ui, ACCENT, true, width * 0.75, None, &m.content);
+                continue;
+            }
+            ui.horizontal_top(|ui| {
+                // Side by side when comparing: the two answers share the row.
+                let share = if m.base_content.is_some() { (width - gap) / 2.0 - 26.0 } else { width * 0.75 };
+                bubble(ui, p.track, false, share, Some(t("дообученная", "fine-tuned")), &m.content);
+                if let Some(base) = &m.base_content {
+                    bubble(ui, p.card_stroke, false, share, Some(t("исходная модель", "original model")), base);
+                }
             });
         }
         if serve.is_busy() {
@@ -413,17 +406,20 @@ fn chat(ui: &mut Ui, s: &mut ProjectSession, meta: &Value) {
 }
 
 fn bubble(ui: &mut Ui, fill: Color32, user: bool, max_width: f32, caption: Option<&str>, text: &str) {
-    egui::Frame::new().fill(fill).corner_radius(12).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
-        ui.set_max_width(max_width);
-        if let Some(c) = caption {
-            ui.label(RichText::new(c).small().color(if user { Color32::WHITE } else { theme::pal(ui).muted }));
-        }
-        let text = if text.is_empty() { "…" } else { text };
-        ui.add(
-            egui::Label::new(RichText::new(text).color(if user { Color32::WHITE } else { ui.visuals().text_color() }))
-                .wrap()
-                .selectable(true),
-        );
+    // User bubbles hug the right edge; inside every bubble the caption goes above the text.
+    let side = if user { egui::Align::Max } else { egui::Align::Min };
+    ui.scope_builder(egui::UiBuilder::new().layout(egui::Layout::top_down(side)), |ui| {
+        egui::Frame::new().fill(fill).corner_radius(12).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+            ui.set_max_width(max_width);
+            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                if let Some(c) = caption {
+                    ui.label(RichText::new(c).small().color(if user { Color32::WHITE } else { theme::pal(ui).muted }));
+                }
+                let text = if text.is_empty() { "…" } else { text };
+                let color = if user { Color32::WHITE } else { ui.visuals().text_color() };
+                ui.add(egui::Label::new(RichText::new(text).color(color)).wrap().selectable(true));
+            });
+        });
     });
 }
 
@@ -643,12 +639,22 @@ fn export(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared, dir: &Path, 
                 }
                 Some(Ok(path)) => {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(format!("✔ {}: {}", job.label, path.display())).color(OK));
-                        if ui.small_button("📂").clicked() {
+                        ui.label(RichText::new(tf!("✔ {}: готово", "✔ {}: done", job.label)).color(OK));
+                        if ui.small_button(t("📂 Открыть", "📂 Open")).clicked() {
                             let target = if path.is_dir() { path.as_path() } else { path.parent().unwrap_or(path) };
                             let _ = open::that_detached(target);
                         }
+                        if ui.small_button(t("📋 Путь", "📋 Path")).on_hover_text(path.display().to_string()).clicked()
+                        {
+                            ui.ctx().copy_text(path.display().to_string());
+                        }
                     });
+                    // Long paths are shown shortened; the full one is in the tooltip and the copy button.
+                    ui.add(
+                        egui::Label::new(RichText::new(path.display().to_string()).small().color(theme::pal(ui).muted))
+                            .truncate(),
+                    )
+                    .on_hover_text(path.display().to_string());
                 }
                 Some(Err(f)) => {
                     widgets::notice(ui, ERR, "✖", |ui| {

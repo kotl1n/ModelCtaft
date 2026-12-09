@@ -528,7 +528,10 @@ impl ProjectSession {
             e.poll();
             if was && !e.is_running() {
                 match &e.result {
-                    Some(Ok(path)) => shared.toast(ToastKind::Ok, tf!("Готово: {}", "Done: {}", path.display())),
+                    Some(Ok(path)) => {
+                        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                        shared.toast(ToastKind::Ok, tf!("{}: готово ({})", "{}: done ({})", e.label, name));
+                    }
                     Some(Err(f)) if f.code.as_deref() == Some("missing_package") => {}
                     Some(Err(f)) => shared.toast(ToastKind::Error, f.msg.clone()),
                     None => {}

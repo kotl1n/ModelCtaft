@@ -159,9 +159,16 @@ fn live(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
         ui.add_space(6.0);
         title(ui, t("Примеры ответов модели", "Sample answers"));
         card(ui, |ui| {
+            small_muted(
+                ui,
+                t(
+                    "Вопросы из проверочной части данных — модель их не видела. Маленькие модели могут уверенно выдумывать факты: чем больше примеров и крупнее модель, тем точнее ответы.",
+                    "Questions from the held-out data — the model has not seen them. Small models may confidently make things up: more examples and a bigger model give more accurate answers.",
+                ),
+            );
             for sample in &run.samples {
-                ui.label(sample);
                 ui.separator();
+                ui.label(sample);
             }
         });
     }

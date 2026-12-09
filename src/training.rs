@@ -324,11 +324,26 @@ impl TrainRun {
                 return Some((
                     Level::Warn,
                     t(
-                        "Ошибка на проверочных данных начала расти — модель «зубрит» примеры (переобучение). Лучшая версия всё равно сохранится.",
-                        "Validation loss started to grow — the model is memorising examples (overfitting). The best version is still kept.",
+                        "Ошибка на проверочных данных начала расти — модель «зубрит» примеры (переобучение). В следующий раз попробуйте меньше эпох или добавьте примеров.",
+                        "Validation loss started to grow — the model is memorising examples (overfitting). Next time try fewer epochs or add more examples.",
                     )
                     .into(),
                 ));
+            }
+            // Training loss far below validation loss: the gap means memorising, not learning.
+            let n = self.loss_points.len();
+            if n >= 6 {
+                let train_last = self.loss_points[n - n / 3..].iter().map(|p| p[1]).sum::<f64>() / (n / 3) as f64;
+                if train_last < last * 0.6 {
+                    return Some((
+                        Level::Info,
+                        t(
+                            "Модель хорошо выучила обучающие примеры, но на новых ошибается заметно чаще — она начинает их заучивать. Больше разнообразных примеров дадут лучший результат.",
+                            "The model has learned the training examples well but makes clearly more mistakes on new ones — it is starting to memorise. More varied examples will give a better result.",
+                        )
+                        .into(),
+                    ));
+                }
             }
         }
         if self.loss_points.len() >= 6 {
