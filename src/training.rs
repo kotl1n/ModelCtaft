@@ -167,6 +167,7 @@ impl TrainRun {
             output_dir: output_dir.clone(),
             metrics: BTreeMap::new(),
             error: None,
+            preset: Some(project.train.preset),
         });
         project.touch_and_save();
         Ok(TrainRun {

@@ -217,9 +217,13 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    /// The catalog embedded in the program.
+    pub fn builtin() -> Self {
+        serde_json::from_str(include_str!("../assets/catalog.json")).expect("embedded catalog.json is valid")
+    }
+
     pub fn load(paths: &AppPaths) -> Self {
-        let builtin: Catalog =
-            serde_json::from_str(include_str!("../assets/catalog.json")).expect("embedded catalog.json is valid");
+        let builtin = Catalog::builtin();
         match std::fs::read_to_string(paths.catalog_override()) {
             Ok(text) => match serde_json::from_str::<Catalog>(&text) {
                 Ok(custom) if !custom.models.is_empty() => custom,

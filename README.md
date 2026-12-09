@@ -16,6 +16,8 @@ ModelCraft — настольное приложение для Windows, Linux �
 | Обучение | Проверка: дообученная модель против исходной |
 |---|---|
 | ![Шаг «Обучение»](docs/screenshots/train.png) | ![Шаг «Проверка»](docs/screenshots/test.png) |
+| **Уроки-лабораторные** | **Теория рядом с практикой** |
+| ![Уроки на главном экране](docs/screenshots/lessons.png) | ![Лабораторная: теория, задания и вопрос рядом с мастером](docs/screenshots/lesson.png) |
 
 *English version — [below](#english).*
 
@@ -28,6 +30,12 @@ ModelCraft — настольное приложение для Windows, Linux �
   - 🏷 **Сортировка текстов** — спам / не спам, тональность отзывов, темы обращений;
   - 🖼 **Распознавание картинок** — разложите фото по папкам-категориям, и модель научится их различать;
   - 📊 **Прогноз по таблице** — Excel или CSV: уйдёт ли клиент, цена квартиры, сдаст ли студент экзамен.
+- **🎓 Уроки-лабораторные** — учат не только модель, но и человека. Каждый урок — настоящее
+  обучение модели, а рядом с мастером открыта панель с теорией *именно того шага*, на котором вы
+  находитесь: термины, формулы, подсказки. Задания практики отмечаются сами, когда вы их
+  выполняете в программе («получите точность выше 80%», «обучите ещё раз в другом режиме и
+  сравните»), а в конце раздела — вопрос с разбором ответа. 4 урока: таблицы и деревья решений,
+  картинки и перенос обучения, тексты и трансформеры, дообучение языковой модели (LoRA).
 - **Мастер из 6 шагов**: Задача → Модель → Данные → Настройка → Обучение → Проверка и экспорт.
   Кнопка «Далее» не пустит дальше, пока шаг не готов, и объяснит почему.
 - **Подбор под ваш компьютер.** Программа сама определяет процессор, память и видеокарту
@@ -193,9 +201,10 @@ ModelCtaft/
 │   ├── hardware.rs             #   CPU / RAM / GPU / диск без Python
 │   ├── catalog.rs, presets.rs  #   каталог моделей, совместимость, режимы обучения
 │   ├── dataset.rs, demo.rs     #   проверка данных, примеры данных
+│   ├── lessons.rs              #   уроки-лабораторные: содержание, автопроверка заданий, прогресс
 │   ├── project.rs, settings.rs, paths.rs, i18n.rs, theme.rs
 ├── python/modelcraft_worker/   # Python-воркер (встраивается в бинарник)
-├── assets/                     # catalog.json (каталог моделей), иконки
+├── assets/                     # catalog.json (каталог моделей), lessons.json (уроки), иконки
 ├── docs/                       # DESIGN.md, USER_GUIDE.md, PROTOCOL.md, screenshots/
 ├── packaging/                  # linux/ (.desktop, install.sh), macos/ (build_app.sh), windows/
 └── .github/workflows/          # ci.yml, release.yml
@@ -258,6 +267,10 @@ fits your hardware and explains every step in plain language.
   text classification (ruBERT-tiny2, DistilBERT, XLM-R…), image recognition (MobileNet V3,
   EfficientNet, ResNet-50, ConvNeXt, ViT) and table prediction (gradient boosting, random forest,
   linear models).
+- **Lab lessons:** four lessons where you train a real model while a side panel explains the
+  theory of the very step you are on; practice tasks tick themselves off as you do them in the
+  app, and each section ends with a question with an explained answer (tables & decision trees,
+  images & transfer learning, texts & transformers, LLM fine-tuning with LoRA).
 - **Beginner-friendly:** one-click example datasets, Hugging Face datasets and models by name, data validation with friendly messages,
   presets instead of hyper-parameters, live charts with interpretation, automatic fixes for
   common errors (e.g. out of memory), a playground to try the model, export to zip / ONNX /

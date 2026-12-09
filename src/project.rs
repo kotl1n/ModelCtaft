@@ -221,6 +221,9 @@ pub struct RunRecord {
     pub metrics: BTreeMap<String, f64>,
     #[serde(default)]
     pub error: Option<String>,
+    /// Training mode the run used (older projects don't have it).
+    #[serde(default)]
+    pub preset: Option<Preset>,
 }
 
 impl RunRecord {
@@ -244,6 +247,8 @@ pub struct Project {
     pub train: TrainConfig,
     pub step: Step,
     pub runs: Vec<RunRecord>,
+    /// Set when the project is a lab lesson.
+    pub lesson: Option<crate::lessons::LessonProgress>,
     #[serde(skip)]
     pub dir: PathBuf,
 }
@@ -263,6 +268,7 @@ impl Default for Project {
             train: TrainConfig::default(),
             step: Step::Task,
             runs: Vec::new(),
+            lesson: None,
             dir: PathBuf::new(),
         }
     }

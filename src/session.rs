@@ -41,6 +41,12 @@ pub struct SessionUi {
     pub hf_config: String,
     pub hf_split: String,
     pub hf_max_rows: u32,
+    /// Lab panel of a lesson project is hidden.
+    pub lesson_hidden: bool,
+    /// Wizard step the lab panel last reacted to.
+    pub lesson_seen_step: Option<Step>,
+    /// "Start the next lesson" was clicked (handled by the wizard, which owns the app).
+    pub start_lesson: Option<String>,
 }
 
 impl Default for SessionUi {
@@ -64,6 +70,9 @@ impl Default for SessionUi {
             hf_config: String::new(),
             hf_split: String::new(),
             hf_max_rows: 0,
+            lesson_hidden: false,
+            lesson_seen_step: None,
+            start_lesson: None,
         }
     }
 }

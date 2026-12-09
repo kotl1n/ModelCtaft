@@ -1,6 +1,7 @@
 //! All screens of the application.
 
 pub mod home;
+pub mod lesson;
 pub mod settings_screen;
 pub mod step_data;
 pub mod step_model;

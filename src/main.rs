@@ -12,6 +12,7 @@ mod dataset;
 mod demo;
 mod hardware;
 mod i18n;
+mod lessons;
 mod paths;
 mod playground;
 mod presets;

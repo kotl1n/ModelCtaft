@@ -1,0 +1,1894 @@
+{
+ "format": 1,
+ "lessons": [
+  {
+   "id": "tabular-basics",
+   "task": "tabular",
+   "model": "hist_gb",
+   "minutes": 20,
+   "title": {
+    "ru": "Как машина учится на примерах",
+    "en": "How a machine learns from examples"
+   },
+   "summary": {
+    "ru": "Обучение с учителем на таблице: признаки и ответ, честная проверка, деревья решений и метрики.",
+    "en": "Supervised learning on a table: features and answers, fair evaluation, decision trees and metrics."
+   },
+   "skills": [
+    {
+     "ru": "признаки и целевой столбец",
+     "en": "features and the target column"
+    },
+    {
+     "ru": "обучающая и проверочная выборки",
+     "en": "training and validation sets"
+    },
+    {
+     "ru": "градиентный бустинг",
+     "en": "gradient boosting"
+    },
+    {
+     "ru": "точность, F1 и базовый уровень",
+     "en": "accuracy, F1 and the baseline"
+    }
+   ],
+   "sections": [
+    {
+     "step": "Task",
+     "title": {
+      "ru": "Что значит «обучить модель»",
+      "en": "What “training a model” means"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Обычная программа — это **правила, которые написал человек**: «если баланс меньше нуля — показать предупреждение». Но для многих задач правила никто не может сформулировать: как именно по оценкам и привычкам понять, сдаст ли студент экзамен?",
+        "en": "A regular program is **rules written by a person**: “if the balance is below zero, show a warning”. For many tasks nobody can write such rules: how exactly do grades and habits tell whether a student will pass an exam?"
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Машинное обучение переворачивает подход: мы даём **примеры с правильными ответами**, а алгоритм сам подбирает правила, которые лучше всего их объясняют. Результат — **модель**: функция, которая по новым данным выдаёт ответ.",
+        "en": "Machine learning flips this around: we give **examples with correct answers**, and an algorithm finds the rules that explain them best. The result is a **model**: a function that answers for new data."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Обучение с учителем",
+        "en": "Supervised learning"
+       },
+       "text": {
+        "ru": "у каждого примера есть правильный ответ («учитель»). Модель учится повторять эти ответы и обобщать их.",
+        "en": "every example comes with the correct answer (the “teacher”). The model learns to reproduce the answers and generalise them."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Классификация и регрессия",
+        "en": "Classification and regression"
+       },
+       "text": {
+        "ru": "если ответ — категория («да/нет», «кошка/собака»), это классификация; если число (цена, температура) — регрессия. ModelCraft определяет тип сам, по целевому столбцу.",
+        "en": "if the answer is a category (“yes/no”, “cat/dog”) it is classification; if it is a number (a price, a temperature) it is regression. ModelCraft detects the type from the target column."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "В этой лабораторной мы научим модель предсказывать, сдаст ли студент экзамен, по шести признакам. Задача «Прогноз по таблице» уже выбрана — нажмите «Далее».",
+        "en": "In this lab we will teach a model to predict whether a student passes an exam from six features. The “Table prediction” task is already selected — press “Next”."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Откройте шаг «Модель»",
+        "en": "Open the “Model” step"
+       },
+       "check": {
+        "kind": "step_reached",
+        "step": "Model"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Что из этого — задача классификации?",
+       "en": "Which of these is a classification task?"
+      },
+      "options": [
+       {
+        "ru": "Предсказать цену квартиры в рублях",
+        "en": "Predict a flat's price in dollars"
+       },
+       {
+        "ru": "Определить, уйдёт ли клиент: да или нет",
+        "en": "Tell whether a customer will leave: yes or no"
+       },
+       {
+        "ru": "Посчитать средний балл группы",
+        "en": "Compute a group's average grade"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Ответ — одна из двух категорий. Цена — число (это регрессия), а среднее считается формулой, учить тут нечего.",
+       "en": "The answer is one of two categories. A price is a number (regression), and an average is just a formula — there is nothing to learn."
+      }
+     }
+    },
+    {
+     "step": "Model",
+     "title": {
+      "ru": "Деревья решений и бустинг",
+      "en": "Decision trees and boosting"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Дерево решений** — это цепочка вопросов: «готовился больше 6 часов?» → «спал больше 7?» → «сдаст». Алгоритм сам выбирает, какие вопросы задавать и с какими порогами, чтобы ответы на листьях были как можно точнее.",
+        "en": "A **decision tree** is a chain of questions: “studied more than 6 hours?” → “slept more than 7?” → “passes”. The algorithm chooses the questions and thresholds so that the answers at the leaves are as accurate as possible."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Одно дерево грубое. **Градиентный бустинг** строит сотни маленьких деревьев по очереди: каждое следующее учится исправлять ошибки всех предыдущих, а ответ — их сумма. Это один из самых сильных методов для таблиц и сегодня.",
+        "en": "One tree is crude. **Gradient boosting** builds hundreds of small trees one after another: each new tree learns to fix the mistakes of all the previous ones, and the answer is their sum. It is still one of the strongest methods for tables."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Параметры модели",
+        "en": "Model parameters"
+       },
+       "text": {
+        "ru": "то, что модель выучила сама: вопросы и пороги в деревьях. Их подбирает обучение.",
+        "en": "what the model learned itself: the questions and thresholds in its trees. Training finds them."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "Другие варианты в списке: «Случайный лес» строит деревья независимо и усредняет их, а «Линейная модель» складывает признаки с весами — она проще и понятнее, но не видит сложных зависимостей.",
+        "en": "Other options: “Random forest” builds trees independently and averages them, and the “Linear model” adds features up with weights — simpler and easier to explain, but blind to complex patterns."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Оставьте выбранной модель Gradient Boosting",
+        "en": "Keep Gradient Boosting selected"
+       },
+       "check": {
+        "kind": "model_is",
+        "model": "hist_gb"
+       }
+      },
+      {
+       "text": {
+        "ru": "Перейдите к шагу «Данные»",
+        "en": "Go to the “Data” step"
+       },
+       "check": {
+        "kind": "step_reached",
+        "step": "Data"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Как бустинг улучшает ответ?",
+       "en": "How does boosting improve the answer?"
+      },
+      "options": [
+       {
+        "ru": "Строит одно очень глубокое дерево",
+        "en": "It builds one very deep tree"
+       },
+       {
+        "ru": "Каждое новое дерево исправляет ошибки предыдущих",
+        "en": "Each new tree fixes the mistakes of the previous ones"
+       },
+       {
+        "ru": "Запоминает все примеры наизусть",
+        "en": "It memorises every example"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Именно: деревья учатся по очереди на остатках ошибок. Поэтому «Максимальное качество» с 1000 деревьев учится дольше, чем «Быстрая проверка» со 100.",
+       "en": "Exactly: the trees learn one by one on the remaining errors. That is why “Best quality” with 1000 trees trains longer than “Quick test” with 100."
+      }
+     }
+    },
+    {
+     "step": "Data",
+     "title": {
+      "ru": "Признаки, ответ и честная проверка",
+      "en": "Features, answers and a fair test"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Строка таблицы — один **пример** (студент), столбцы — **признаки**: часы подготовки, сна, посещаемость, прошлый балл, кофе, подработка. Один столбец — **целевой**: «сдал_экзамен». Его модель и учится предсказывать.",
+        "en": "A table row is one **example** (a student), the columns are **features**: study hours, sleep, attendance, previous score, coffee, part-time job. One column is the **target**: “passed_exam”. That is what the model learns to predict."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Проверять модель на тех же примерах, на которых она училась, — всё равно что дать на экзамене задачи из учебника с ответами: можно получить «отлично», ничего не поняв. Поэтому часть примеров (по умолчанию 15–20%) **откладывается**: модель их не видит, и по ним честно измеряется качество.",
+        "en": "Testing a model on the examples it learned from is like an exam made of textbook problems with the answers printed: you can score full marks without understanding anything. So part of the examples (15–20% by default) is **held out**: the model never sees them, and they give an honest score."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Обучающая и проверочная выборки",
+        "en": "Training and validation sets"
+       },
+       "text": {
+        "ru": "на первой модель учится, на второй — сдаёт экзамен. Важно, чтобы это были разные примеры.",
+        "en": "the model learns on the first and takes its exam on the second. They must be different examples."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Баланс классов",
+        "en": "Class balance"
+       },
+       "text": {
+        "ru": "сколько примеров каждой категории. Если «нет» в 9 раз больше, чем «да», модель может просто всегда отвечать «нет» и выглядеть точной.",
+        "en": "how many examples each category has. If “no” is 9 times more common than “yes”, a model can always answer “no” and still look accurate."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Нажмите «✨ Взять пример» — появится таблица из 400 студентов",
+        "en": "Click “✨ Use an example” — a table of 400 students appears"
+       },
+       "check": {
+        "kind": "data_ready"
+       }
+      },
+      {
+       "text": {
+        "ru": "Убедитесь, что предсказываем столбец «сдал_экзамен»",
+        "en": "Make sure the target is “passed_exam”"
+       },
+       "check": {
+        "kind": "target_is",
+        "columns": [
+         "сдал_экзамен",
+         "passed_exam"
+        ]
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Зачем откладывать часть примеров для проверки?",
+       "en": "Why hold out part of the examples?"
+      },
+      "options": [
+       {
+        "ru": "Чтобы обучение шло быстрее",
+        "en": "To make training faster"
+       },
+       {
+        "ru": "Чтобы честно проверить модель на данных, которых она не видела",
+        "en": "To test the model honestly on data it has never seen"
+       },
+       {
+        "ru": "Потому что в них ошибки",
+        "en": "Because they contain mistakes"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да. Нам важно, как модель справится с **новыми** студентами, а не насколько хорошо она запомнила старых.",
+       "en": "Yes. What matters is how the model handles **new** students, not how well it remembered the old ones."
+      }
+     }
+    },
+    {
+     "step": "Settings",
+     "title": {
+      "ru": "Гиперпараметры",
+      "en": "Hyperparameters"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Кроме параметров, которые модель находит сама, есть **гиперпараметры** — настройки обучения, которые выбираем мы: сколько деревьев строить и насколько сильно каждое исправляет ошибки (скорость обучения).",
+        "en": "Besides the parameters the model finds itself there are **hyperparameters** — training settings we choose: how many trees to build and how strongly each one corrects the errors (the learning rate)."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Режимы ModelCraft — готовые наборы гиперпараметров. «Быстрая проверка»: 100 деревьев и крупные шаги. «Максимальное качество»: 1000 деревьев и мелкие, осторожные шаги — обычно точнее, но дольше.",
+        "en": "ModelCraft's modes are ready sets of hyperparameters. “Quick test”: 100 trees and big steps. “Best quality”: 1000 trees and small, careful steps — usually more accurate, but slower."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "Сначала всегда запускайте быструю проверку: она за секунды покажет, что данные в порядке и модель вообще чему-то учится. Тонкую настройку — потом.",
+        "en": "Always start with a quick test: in seconds it shows that the data is fine and the model learns anything at all. Fine-tune later."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите режим «⚡ Быстрая проверка»",
+        "en": "Choose the “⚡ Quick test” mode"
+       },
+       "check": {
+        "kind": "preset_is",
+        "preset": "Quick"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Что из этого — гиперпараметр?",
+       "en": "Which of these is a hyperparameter?"
+      },
+      "options": [
+       {
+        "ru": "Порог «часов подготовки > 6» внутри дерева",
+        "en": "The “study hours > 6” threshold inside a tree"
+       },
+       {
+        "ru": "Число деревьев",
+        "en": "The number of trees"
+       },
+       {
+        "ru": "Ответ модели для нового студента",
+        "en": "The model's answer for a new student"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Число деревьев задаём мы до обучения. Пороги внутри деревьев — это параметры, их находит само обучение.",
+       "en": "We set the number of trees before training. Thresholds inside trees are parameters — training finds them."
+      }
+     }
+    },
+    {
+     "step": "Train",
+     "title": {
+      "ru": "Обучение и метрики",
+      "en": "Training and metrics"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Точность** (accuracy) — доля верных ответов на проверочных примерах. Но сама по себе цифра мало что говорит: её надо сравнить с **базовым уровнем** — точностью «глупой» модели, которая всегда называет самый частый ответ. ModelCraft пишет его рядом: «наугад было бы 53%».",
+        "en": "**Accuracy** is the share of correct answers on the validation examples. On its own the number says little: compare it with the **baseline** — the accuracy of a “dumb” model that always names the most common answer. ModelCraft shows it next to the score: “guessing would give 53%”."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "F1",
+        "en": "F1"
+       },
+       "text": {
+        "ru": "среднее между «как часто модель права, когда говорит „да“» и «какую долю настоящих „да“ она находит». Полезна, когда классы несбалансированы: F1 не обманешь, всегда отвечая одно и то же.",
+        "en": "a balance between “how often the model is right when it says yes” and “what share of the real yeses it finds”. Useful with unbalanced classes: you cannot cheat F1 by always giving the same answer."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Эксперимент — главный инструмент. Обучите модель в быстром режиме, затем в режиме «Максимальное качество» и сравните строки в «Истории запусков». Улучшение на доли процента на 60 проверочных примерах может быть случайностью: это всего пара ответов.",
+        "en": "Experiments are your main tool. Train in quick mode, then in “Best quality” mode and compare the rows in “Run history”. A gain of a fraction of a percent on 60 validation examples may be luck: it is just a couple of answers."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Запустите обучение и дождитесь конца",
+        "en": "Start training and wait until it finishes"
+       },
+       "check": {
+        "kind": "run_done"
+       }
+      },
+      {
+       "text": {
+        "ru": "Получите точность на проверке выше 80%",
+        "en": "Reach validation accuracy above 80%"
+       },
+       "check": {
+        "kind": "metric_at_least",
+        "name": "accuracy",
+        "value": 0.8
+       }
+      },
+      {
+       "text": {
+        "ru": "Эксперимент: выберите на шаге «Настройка» режим «🏆 Максимальное качество» и обучите ещё раз",
+        "en": "Experiment: choose “🏆 Best quality” on the “Settings” step and train again"
+       },
+       "check": {
+        "kind": "run_with_preset",
+        "preset": "Max"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Модель угадывает 86%, а «наугад» было бы 53%. Что это значит?",
+       "en": "The model gets 86%, while guessing gives 53%. What does it mean?"
+      },
+      "options": [
+       {
+        "ru": "Модель бесполезна",
+        "en": "The model is useless"
+       },
+       {
+        "ru": "Модель действительно нашла закономерности в данных",
+        "en": "The model really found patterns in the data"
+       },
+       {
+        "ru": "Модель ошибается в 53% случаев",
+        "en": "The model is wrong 53% of the time"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да: разрыв в 33 пункта — это то, что модель выучила сверх простого угадывания самого частого ответа.",
+       "en": "Yes: the 33-point gap is what the model learned beyond guessing the most common answer."
+      }
+     }
+    },
+    {
+     "step": "Test",
+     "title": {
+      "ru": "Ошибки, важность признаков и переобучение",
+      "en": "Errors, feature importance and overfitting"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Матрица ошибок** показывает, **как именно** модель ошибается: сколько «сдал» она назвала «не сдал» и наоборот. **Важность признаков** — какие столбцы сильнее всего влияют на прогноз. Проверьте, совпадает ли это со здравым смыслом: часы подготовки должны быть важнее чашек кофе.",
+        "en": "The **confusion matrix** shows **how** the model is wrong: how many “passed” it called “failed” and vice versa. **Feature importance** shows which columns influence the prediction most. Check it against common sense: study hours should matter more than coffee cups."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Переобучение",
+        "en": "Overfitting"
+       },
+       "text": {
+        "ru": "модель так хорошо запомнила обучающие примеры, что плохо работает на новых. Признак — высокая точность на обучении и заметно ниже на проверке.",
+        "en": "the model memorised the training examples so well that it does poorly on new ones. Sign: high accuracy on training data and clearly lower on validation."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "В песочнице введите данные выдуманного студента и посмотрите на вероятности. Попробуйте поменять один признак — например, часы сна — и понаблюдайте, как меняется ответ.",
+        "en": "In the sandbox enter an imaginary student and look at the probabilities. Change one feature — say, hours of sleep — and watch how the answer changes."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Загрузите модель в песочницу и получите прогноз",
+        "en": "Load the model into the sandbox and get a prediction"
+       },
+       "check": {
+        "kind": "sandbox_used"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "На обучающих данных точность 100%, на проверке — 62%. Что случилось?",
+       "en": "Accuracy is 100% on training data and 62% on validation. What happened?"
+      },
+      "options": [
+       {
+        "ru": "Модель переобучилась: запомнила примеры вместо закономерностей",
+        "en": "The model overfitted: it memorised examples instead of patterns"
+       },
+       {
+        "ru": "Проверочные данные испорчены",
+        "en": "The validation data is broken"
+       },
+       {
+        "ru": "Так и должно быть",
+        "en": "That is how it should be"
+       }
+      ],
+      "answer": 0,
+      "explain": {
+       "ru": "Помогают больше данных, более простая модель или меньше деревьев и глубины.",
+       "en": "More data, a simpler model or fewer and shallower trees help."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "images-transfer",
+   "task": "image_classification",
+   "model": "mobilenet_v3_large",
+   "minutes": 25,
+   "title": {
+    "ru": "Нейросети и картинки: перенос обучения",
+    "en": "Neural networks and pictures: transfer learning"
+   },
+   "summary": {
+    "ru": "Как сеть видит изображение, зачем брать предобученную модель, эпохи, аугментации и кривые обучения.",
+    "en": "How a network sees an image, why start from a pretrained model, epochs, augmentation and learning curves."
+   },
+   "skills": [
+    {
+     "ru": "пиксели и свёрточные сети",
+     "en": "pixels and convolutional networks"
+    },
+    {
+     "ru": "перенос обучения",
+     "en": "transfer learning"
+    },
+    {
+     "ru": "эпохи и аугментации",
+     "en": "epochs and augmentation"
+    },
+    {
+     "ru": "кривые обучения",
+     "en": "learning curves"
+    }
+   ],
+   "sections": [
+    {
+     "step": "Task",
+     "title": {
+      "ru": "Как компьютер видит картинку",
+      "en": "How a computer sees a picture"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Для компьютера картинка — это таблица чисел: у каждого пикселя три яркости — красная, зелёная и синяя. Фото 224×224 — это 150 тысяч чисел. Написать правило «если эти числа такие — это круг» вручную невозможно: круг может быть любого цвета, размера и в любом месте.",
+        "en": "To a computer a picture is a table of numbers: each pixel has three brightness values — red, green and blue. A 224×224 photo is 150 thousand numbers. Writing a rule “if these numbers look like this, it is a circle” by hand is impossible: a circle can be any colour, size and position."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Нейросеть** — это много слоёв простых вычислений с настраиваемыми весами. Обучение подбирает веса так, чтобы на выходе получалась правильная категория.",
+        "en": "A **neural network** is many layers of simple computations with adjustable weights. Training tunes the weights so that the output is the right category."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "В этой лабораторной модель научится отличать круги, квадраты и треугольники. Задача «Распознавание картинок» уже выбрана.",
+        "en": "In this lab the model will learn to tell circles, squares and triangles apart. The “Image classification” task is already selected."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Откройте шаг «Модель»",
+        "en": "Open the “Model” step"
+       },
+       "check": {
+        "kind": "step_reached",
+        "step": "Model"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Сколько чисел в цветной картинке 100×100 пикселей?",
+       "en": "How many numbers are in a 100×100 colour picture?"
+      },
+      "options": [
+       {
+        "ru": "100",
+        "en": "100"
+       },
+       {
+        "ru": "10 000",
+        "en": "10,000"
+       },
+       {
+        "ru": "30 000",
+        "en": "30,000"
+       }
+      ],
+      "answer": 2,
+      "explain": {
+       "ru": "100 × 100 пикселей × 3 цвета = 30 000 чисел. Поэтому картинкам нужны специальные архитектуры.",
+       "en": "100 × 100 pixels × 3 colours = 30,000 numbers. That is why pictures need special architectures."
+      }
+     }
+    },
+    {
+     "step": "Model",
+     "title": {
+      "ru": "Свёрточные сети и перенос обучения",
+      "en": "Convolutional networks and transfer learning"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Свёрточная сеть** смотрит на картинку маленькими окошками. Первые слои учатся находить края и пятна, следующие — углы и дуги, ещё глубже — части предметов. Чем глубже слой, тем более «смысловые» вещи он видит.",
+        "en": "A **convolutional network** looks at a picture through small windows. The first layers learn to find edges and blobs, the next ones corners and arcs, deeper still — object parts. The deeper the layer, the more “meaningful” things it sees."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Учить такую сеть с нуля нужно на миллионах картинок. Но можно взять сеть, **уже обученную** на огромном наборе ImageNet, и дообучить только под свои классы. Это **перенос обучения**: края и формы она уже умеет видеть.",
+        "en": "Training such a network from scratch takes millions of pictures. Instead you can take a network **already trained** on the huge ImageNet dataset and fine-tune it for your classes. This is **transfer learning**: it already knows how to see edges and shapes."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "MobileNet",
+        "en": "MobileNet"
+       },
+       "text": {
+        "ru": "компактная сеть (5,5 млн параметров), созданная для телефонов. Быстро учится даже на процессоре.",
+        "en": "a compact network (5.5M parameters) designed for phones. Trains quickly even on a CPU."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите MobileNet V3",
+        "en": "Choose MobileNet V3"
+       },
+       "check": {
+        "kind": "model_is",
+        "model": "mobilenet_v3_large"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Почему перенос обучения работает даже на сотне картинок?",
+       "en": "Why does transfer learning work even with a hundred pictures?"
+      },
+      "options": [
+       {
+        "ru": "Сеть уже умеет находить края, формы и текстуры",
+        "en": "The network already knows how to find edges, shapes and textures"
+       },
+       {
+        "ru": "Сто картинок — это много",
+        "en": "A hundred pictures is a lot"
+       },
+       {
+        "ru": "Сеть заранее знает наши классы",
+        "en": "The network already knows our classes"
+       }
+      ],
+      "answer": 0,
+      "explain": {
+       "ru": "Да: нужно выучить только, как из уже знакомых «кирпичиков» сложить наши классы.",
+       "en": "Yes: it only has to learn how to combine familiar “building blocks” into our classes."
+      }
+     }
+    },
+    {
+     "step": "Data",
+     "title": {
+      "ru": "Классы — это папки",
+      "en": "Classes are folders"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Данные для распознавания картинок — это папка, внутри которой по папке на каждый класс: «круги», «квадраты», «треугольники». Название папки становится ответом модели.",
+        "en": "Image data is a folder with one sub-folder per class: “circles”, “squares”, “triangles”. The folder name becomes the model's answer."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Важно не только количество, но и **разнообразие**: разные фоны, размеры, освещение. Если все кошки сфотографированы на диване, а собаки — на траве, модель может научиться отличать диван от травы.",
+        "en": "Not only quantity matters but **variety**: different backgrounds, sizes, lighting. If all cats were photographed on a sofa and all dogs on grass, the model may learn to tell sofas from grass."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "Хватит 30–50 картинок на класс, чтобы начать. Классы лучше делать примерно равными по размеру.",
+        "en": "30–50 pictures per class are enough to start. Keep classes roughly the same size."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Нажмите «✨ Взять пример» — появятся 180 картинок с фигурами",
+        "en": "Click “✨ Use an example” — 180 pictures of shapes appear"
+       },
+       "check": {
+        "kind": "data_ready"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "У вас 300 фото кошек и 20 фото собак. Что вероятнее всего произойдёт?",
+       "en": "You have 300 cat photos and 20 dog photos. What is most likely to happen?"
+      },
+      "options": [
+       {
+        "ru": "Модель будет почти всё называть кошкой",
+        "en": "The model will call almost everything a cat"
+       },
+       {
+        "ru": "Модель лучше распознает собак",
+        "en": "The model will recognise dogs better"
+       },
+       {
+        "ru": "Ничего страшного",
+        "en": "Nothing bad"
+       }
+      ],
+      "answer": 0,
+      "explain": {
+       "ru": "Дисбаланс: ответ «кошка» почти всегда верен на обучении. Добавьте собак или уберите часть кошек.",
+       "en": "Imbalance: “cat” is almost always right during training. Add dogs or remove some cats."
+      }
+     }
+    },
+    {
+     "step": "Settings",
+     "title": {
+      "ru": "Эпохи, аугментации и заморозка",
+      "en": "Epochs, augmentation and freezing"
+     },
+     "theory": [
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Эпоха",
+        "en": "Epoch"
+       },
+       "text": {
+        "ru": "один полный проход по всем обучающим картинкам. Обычно нужно несколько эпох: за раз сеть сдвигает веса лишь немного.",
+        "en": "one full pass over all training pictures. Several epochs are usually needed: each pass moves the weights only a little."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Аугментация",
+        "en": "Augmentation"
+       },
+       "text": {
+        "ru": "случайные отражения, повороты и сдвиги цвета во время обучения. Это «бесплатные» новые примеры: модель учится, что повёрнутый круг — всё ещё круг.",
+        "en": "random flips, rotations and colour shifts during training. These are “free” new examples: the model learns that a rotated circle is still a circle."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Заморозка основы",
+        "en": "Freezing the backbone"
+       },
+       "text": {
+        "ru": "учится только последний слой, остальная сеть не меняется. Быстро и надёжно на малых данных; на процессоре ModelCraft включает это сам.",
+        "en": "only the last layer learns; the rest of the network stays fixed. Fast and reliable on small data; ModelCraft turns it on by itself on a CPU."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите режим «⚡ Быстрая проверка»",
+        "en": "Choose the “⚡ Quick test” mode"
+       },
+       "check": {
+        "kind": "preset_is",
+        "preset": "Quick"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Зачем нужна аугментация?",
+       "en": "What is augmentation for?"
+      },
+      "options": [
+       {
+        "ru": "Чтобы картинки занимали меньше места",
+        "en": "To make pictures smaller"
+       },
+       {
+        "ru": "Чтобы модель не зависела от поворота, отражения и освещения",
+        "en": "To make the model robust to rotation, flips and lighting"
+       },
+       {
+        "ru": "Чтобы обучение шло быстрее",
+        "en": "To make training faster"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да. Это особенно помогает, когда картинок мало.",
+       "en": "Yes. It helps most when pictures are few."
+      }
+     }
+    },
+    {
+     "step": "Train",
+     "title": {
+      "ru": "Кривые обучения",
+      "en": "Learning curves"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Ошибка (loss)** — число, которое сеть уменьшает во время обучения: насколько её уверенность далека от правильных ответов. На графике две линии: ошибка на обучающих и на проверочных картинках.",
+        "en": "**Loss** is the number the network reduces during training: how far its confidence is from the right answers. The chart has two lines: loss on training pictures and on validation pictures."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Обе линии идут вниз — модель учится. Обучающая продолжает падать, а проверочная пошла вверх — началось **переобучение**: модель запоминает конкретные картинки. ModelCraft сохраняет лучшую по проверке эпоху и подскажет, если это случилось.",
+        "en": "Both lines go down — the model is learning. Training loss keeps falling while validation loss turns up — **overfitting** has started: the model memorises specific pictures. ModelCraft keeps the epoch that was best on validation and tells you if this happens."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Запустите обучение и дождитесь конца",
+        "en": "Start training and wait until it finishes"
+       },
+       "check": {
+        "kind": "run_done"
+       }
+      },
+      {
+       "text": {
+        "ru": "Получите точность на проверке не ниже 90%. Не хватило? Выберите на шаге «Настройка» режим «⚖ Сбалансированно» (больше эпох) и обучите ещё раз",
+        "en": "Reach validation accuracy of at least 90%. Not there yet? Pick “⚖ Balanced” (more epochs) on the Settings step and train again"
+       },
+       "check": {
+        "kind": "metric_at_least",
+        "name": "accuracy",
+        "value": 0.9
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Ошибка на обучении падает, а на проверке растёт. Что это?",
+       "en": "Training loss falls while validation loss rises. What is it?"
+      },
+      "options": [
+       {
+        "ru": "Переобучение",
+        "en": "Overfitting"
+       },
+       {
+        "ru": "Нормальное обучение",
+        "en": "Normal training"
+       },
+       {
+        "ru": "Ошибка программы",
+        "en": "A bug"
+       }
+      ],
+      "answer": 0,
+      "explain": {
+       "ru": "Помогают аугментации, больше данных или меньше эпох.",
+       "en": "Augmentation, more data or fewer epochs help."
+      }
+     }
+    },
+    {
+     "step": "Test",
+     "title": {
+      "ru": "Уверенность и границы модели",
+      "en": "Confidence and the model's limits"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Модель выдаёт **вероятности** для каждого класса. 98% — уверенный ответ, 40/35/25 — модель сомневается. Смотрите на них, а не только на первый ответ.",
+        "en": "The model outputs a **probability** for each class. 98% is a confident answer, 40/35/25 means the model is unsure. Look at them, not only at the top answer."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Модель знает **только свои классы**. Покажите ей фото кошки — она всё равно назовёт круг, квадрат или треугольник: варианта «другое» у неё нет. Если в жизни встречаются посторонние картинки, добавьте класс «другое».",
+        "en": "The model knows **only its classes**. Show it a cat photo and it will still say circle, square or triangle: it has no “other” option. If unrelated pictures occur in practice, add an “other” class."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Загрузите модель и проверьте её на картинке",
+        "en": "Load the model and test it on a picture"
+       },
+       "check": {
+        "kind": "sandbox_used"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Модель обучена на кругах, квадратах и треугольниках. Вы показали ей кошку. Что она ответит?",
+       "en": "The model was trained on circles, squares and triangles. You show it a cat. What will it answer?"
+      },
+      "options": [
+       {
+        "ru": "«Не знаю»",
+        "en": "“I don't know”"
+       },
+       {
+        "ru": "Одну из трёх фигур",
+        "en": "One of the three shapes"
+       },
+       {
+        "ru": "«Кошка»",
+        "en": "“Cat”"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да — у модели нет других вариантов. Вероятности при этом, скорее всего, будут невысокими.",
+       "en": "Yes — the model has no other options. The probabilities will probably be low, though."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "texts-transformers",
+   "task": "text_classification",
+   "model": "cointegrated/rubert-tiny2",
+   "minutes": 25,
+   "title": {
+    "ru": "Тексты: от слов к смыслу",
+    "en": "Texts: from words to meaning"
+   },
+   "summary": {
+    "ru": "Токены и эмбеддинги, трансформеры и дообучение BERT, длина текста, скорость обучения и F1.",
+    "en": "Tokens and embeddings, transformers and BERT fine-tuning, text length, learning rate and F1."
+   },
+   "skills": [
+    {
+     "ru": "токены и эмбеддинги",
+     "en": "tokens and embeddings"
+    },
+    {
+     "ru": "трансформеры и внимание",
+     "en": "transformers and attention"
+    },
+    {
+     "ru": "скорость обучения",
+     "en": "learning rate"
+    },
+    {
+     "ru": "F1 и ошибки модели",
+     "en": "F1 and model errors"
+    }
+   ],
+   "sections": [
+    {
+     "step": "Task",
+     "title": {
+      "ru": "Зачем сортировать тексты",
+      "en": "Why sort texts"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Классификация текстов — одна из самых частых задач на практике: отделить спам, понять тональность отзыва, направить обращение в нужный отдел. На входе — текст, на выходе — одна категория.",
+        "en": "Text classification is one of the most common practical tasks: filter spam, detect the sentiment of a review, route a request to the right team. In goes a text, out comes one category."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Трудность в том, что смысл не сводится к отдельным словам: «не плохо» — это хорошо, а «ну просто отлично, опять сломался» — плохо. Модели нужно понимать слова в контексте.",
+        "en": "The hard part is that meaning is not just separate words: “not bad” is good, and “just great, broke again” is bad. The model needs to understand words in context."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "В этой лабораторной модель научится определять тональность отзывов: позитив, негатив или нейтрально.",
+        "en": "In this lab the model learns the sentiment of reviews: positive, negative or neutral."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Откройте шаг «Модель»",
+        "en": "Open the “Model” step"
+       },
+       "check": {
+        "kind": "step_reached",
+        "step": "Model"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Почему подсчёт «хороших» и «плохих» слов работает плохо?",
+       "en": "Why does counting “good” and “bad” words work poorly?"
+      },
+      "options": [
+       {
+        "ru": "Слов слишком много",
+        "en": "There are too many words"
+       },
+       {
+        "ru": "Смысл зависит от контекста: отрицаний, иронии, порядка слов",
+        "en": "Meaning depends on context: negation, irony, word order"
+       },
+       {
+        "ru": "Компьютер не умеет считать слова",
+        "en": "Computers cannot count words"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Поэтому сегодня для текстов используют трансформеры, которые смотрят на всё предложение сразу.",
+       "en": "That is why transformers, which look at the whole sentence at once, are used for texts today."
+      }
+     }
+    },
+    {
+     "step": "Model",
+     "title": {
+      "ru": "Токены, эмбеддинги и трансформеры",
+      "en": "Tokens, embeddings and transformers"
+     },
+     "theory": [
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Токен",
+        "en": "Token"
+       },
+       "text": {
+        "ru": "кусочек текста: слово или его часть («пере», «обуч», «ение»). Модель работает не с буквами, а с номерами токенов из своего словаря.",
+        "en": "a piece of text: a word or part of one (“re”, “train”, “ing”). The model works not with letters but with token numbers from its vocabulary."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Эмбеддинг",
+        "en": "Embedding"
+       },
+       "text": {
+        "ru": "список из сотен чисел, которым представлен токен. Похожие по смыслу слова получают похожие эмбеддинги.",
+        "en": "a list of hundreds of numbers that represents a token. Words with similar meanings get similar embeddings."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Трансформер** уточняет эмбеддинг каждого токена, глядя на все остальные слова предложения (механизм **внимания**). Так «не» меняет смысл «плохо». Модели семейства **BERT** предобучены угадывать пропущенные слова в огромном корпусе текстов и поэтому уже «знают язык».",
+        "en": "A **transformer** refines each token's embedding by looking at all the other words in the sentence (the **attention** mechanism). That is how “not” changes the meaning of “bad”. **BERT**-family models are pretrained to guess missing words in a huge text corpus, so they already “know the language”."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Мы добавляем к BERT маленький слой-классификатор и аккуратно дообучаем всю сеть на своих примерах — это **fine-tuning**.",
+        "en": "We add a small classifier layer on top of BERT and carefully train the whole network on our examples — this is **fine-tuning**."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите rubert-tiny2 — маленький BERT для русского языка",
+        "en": "Choose rubert-tiny2 — a small BERT for Russian"
+       },
+       "check": {
+        "kind": "model_is",
+        "model": "cointegrated/rubert-tiny2"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Что такое эмбеддинг?",
+       "en": "What is an embedding?"
+      },
+      "options": [
+       {
+        "ru": "Набор чисел, кодирующий смысл токена",
+        "en": "A set of numbers encoding a token's meaning"
+       },
+       {
+        "ru": "Файл с моделью",
+        "en": "The model file"
+       },
+       {
+        "ru": "Словарь синонимов",
+        "en": "A dictionary of synonyms"
+       }
+      ],
+      "answer": 0,
+      "explain": {
+       "ru": "Да. Близкие по смыслу слова оказываются рядом в этом числовом пространстве.",
+       "en": "Yes. Words with similar meanings end up close together in this numeric space."
+      }
+     }
+    },
+    {
+     "step": "Data",
+     "title": {
+      "ru": "Хорошие примеры для текстов",
+      "en": "Good examples for texts"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Нужна таблица из двух столбцов: текст и категория. Чем ближе примеры к тому, что модель увидит в работе, тем лучше: отзывы о технике — для отзывов о технике, а не о ресторанах.",
+        "en": "You need a table with two columns: the text and its category. The closer the examples are to what the model will see in practice, the better: reviews of gadgets for gadget reviews, not restaurants."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Следите за **противоречивыми метками**: если одинаковые по смыслу отзывы размечены по-разному, модель запутается. Если сложно решить человеку — модели тоже будет сложно.",
+        "en": "Watch out for **contradictory labels**: if reviews with the same meaning are labelled differently, the model gets confused. If a person struggles to decide, so will the model."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "Хотите настоящих данных? Нажмите «🌐 С Hugging Face» и скачайте отзывы «Кинопоиска».",
+        "en": "Want real data? Click “🌐 From Hugging Face” and download a real reviews dataset."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Возьмите пример с отзывами или скачайте набор с Hugging Face",
+        "en": "Use the review example or download a dataset from Hugging Face"
+       },
+       "check": {
+        "kind": "data_ready"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Половина отзывов «нормально, но доставка долгая» размечена как позитив, половина — как негатив. Что будет?",
+       "en": "Half of the reviews “ok, but slow delivery” are labelled positive and half negative. What happens?"
+      },
+      "options": [
+       {
+        "ru": "Модель выучит, что это нейтрально",
+        "en": "The model learns it is neutral"
+       },
+       {
+        "ru": "Модель будет отвечать на такие отзывы почти случайно",
+        "en": "The model will answer such reviews almost randomly"
+       },
+       {
+        "ru": "Ничего, модель разберётся",
+        "en": "Nothing, the model will figure it out"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да: данные сами себе противоречат. Договоритесь о правилах разметки и исправьте метки.",
+       "en": "Yes: the data contradicts itself. Agree on labelling rules and fix the labels."
+      }
+     }
+    },
+    {
+     "step": "Settings",
+     "title": {
+      "ru": "Длина текста и скорость обучения",
+      "en": "Text length and learning rate"
+     },
+     "theory": [
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Максимальная длина",
+        "en": "Maximum length"
+       },
+       "text": {
+        "ru": "сколько токенов текста видит модель; остальное обрезается. Длиннее — точнее для длинных текстов, но медленнее и требует больше памяти.",
+        "en": "how many tokens of the text the model sees; the rest is cut off. Longer is more accurate for long texts but slower and needs more memory."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Скорость обучения",
+        "en": "Learning rate"
+       },
+       "text": {
+        "ru": "насколько сильно меняются веса за один шаг. Слишком большая — сеть «забудет» язык и начнёт метаться; слишком маленькая — обучение затянется. Для дообучения BERT берут крошечные значения вроде 0,00003.",
+        "en": "how much the weights change per step. Too high and the network “forgets” the language and thrashes; too low and training drags on. BERT fine-tuning uses tiny values like 0.00003."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "На процессоре начните с «Быстрой проверки»: одна эпоха и короткие тексты.",
+        "en": "On a CPU start with “Quick test”: one epoch and short texts."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите режим «⚡ Быстрая проверка»",
+        "en": "Choose the “⚡ Quick test” mode"
+       },
+       "check": {
+        "kind": "preset_is",
+        "preset": "Quick"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Что будет, если поставить слишком большую скорость обучения?",
+       "en": "What happens with a too high learning rate?"
+      },
+      "options": [
+       {
+        "ru": "Модель обучится быстрее и лучше",
+        "en": "The model learns faster and better"
+       },
+       {
+        "ru": "Обучение станет нестабильным, а знания предобученной модели разрушатся",
+        "en": "Training becomes unstable and the pretrained knowledge gets destroyed"
+       },
+       {
+        "ru": "Ничего не изменится",
+        "en": "Nothing changes"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Большие шаги «перепрыгивают» хорошее решение.",
+       "en": "Big steps jump over the good solution."
+      }
+     }
+    },
+    {
+     "step": "Train",
+     "title": {
+      "ru": "Точность и F1",
+      "en": "Accuracy and F1"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Когда категорий несколько и они неравны по размеру, одной точности мало. **F1 (macro)** считает качество по каждой категории отдельно и усредняет: если модель совсем не умеет находить редкий «нейтрально», F1 это покажет, даже когда точность высокая.",
+        "en": "With several categories of unequal size, accuracy alone is not enough. **F1 (macro)** measures quality per category and averages it: if the model cannot find the rare “neutral” at all, F1 will show it even when accuracy is high."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Под графиком ModelCraft показывает примеры ответов на проверочных текстах — читайте их: это лучший способ понять характер ошибок.",
+        "en": "Below the chart ModelCraft shows sample answers on validation texts — read them: it is the best way to understand what kind of mistakes the model makes."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Запустите обучение и дождитесь конца",
+        "en": "Start training and wait until it finishes"
+       },
+       "check": {
+        "kind": "run_done"
+       }
+      },
+      {
+       "text": {
+        "ru": "Получите F1 на проверке не ниже 0,7. Одной эпохи «Быстрой проверки» обычно мало — выберите «⚖ Сбалансированно» и обучите ещё раз",
+        "en": "Reach a validation F1 of at least 0.7. One epoch of “⚡ Quick test” is usually not enough — pick “⚖ Balanced” and train again"
+       },
+       "check": {
+        "kind": "metric_at_least",
+        "name": "f1",
+        "value": 0.7
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Точность 90%, F1 — 0,55. О чём это говорит?",
+       "en": "Accuracy is 90%, F1 is 0.55. What does it tell you?"
+      },
+      "options": [
+       {
+        "ru": "Модель отлично работает",
+        "en": "The model works great"
+       },
+       {
+        "ru": "Модель плохо находит какую-то из категорий, скорее всего редкую",
+        "en": "The model struggles with some category, probably a rare one"
+       },
+       {
+        "ru": "F1 посчитан неверно",
+        "en": "F1 is computed wrong"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да. Посмотрите матрицу ошибок на шаге «Проверка» и добавьте примеров редкой категории.",
+       "en": "Yes. Look at the confusion matrix on the “Test” step and add examples of the rare category."
+      }
+     }
+    },
+    {
+     "step": "Test",
+     "title": {
+      "ru": "Проверка своими словами",
+      "en": "Testing with your own words"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Самое интересное — проверить модель на текстах, которых не было в данных. Попробуйте отрицание («не сказал бы, что плохо»), иронию, очень короткий отзыв и отзыв на другую тему.",
+        "en": "The fun part is testing the model on texts that were not in the data. Try negation (“wouldn't say it's bad”), irony, a very short review and a review on a different topic."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Ошибки на необычных текстах — нормально. Решение одно: собрать такие примеры, разметить и добавить в данные. Улучшение моделей — это цикл «обучили → нашли ошибки → дополнили данные».",
+        "en": "Mistakes on unusual texts are normal. The fix is always the same: collect such examples, label them and add them to the data. Improving models is a loop: “train → find mistakes → extend the data”."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Загрузите модель и проверьте её на своём отзыве",
+        "en": "Load the model and test it on your own review"
+       },
+       "check": {
+        "kind": "sandbox_used"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Модель ошибается на ироничных отзывах. Что лучше всего поможет?",
+       "en": "The model fails on ironic reviews. What helps most?"
+      },
+      "options": [
+       {
+        "ru": "Обучать больше эпох на тех же данных",
+        "en": "Train more epochs on the same data"
+       },
+       {
+        "ru": "Добавить в данные размеченные ироничные отзывы",
+        "en": "Add labelled ironic reviews to the data"
+       },
+       {
+        "ru": "Уменьшить длину текста",
+        "en": "Reduce the text length"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да: модель учится только тому, что видела в примерах.",
+       "en": "Yes: the model learns only what it saw in the examples."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "llm-lora",
+   "task": "chat",
+   "model": "Qwen/Qwen2.5-0.5B-Instruct",
+   "minutes": 35,
+   "title": {
+    "ru": "Дообучение языковой модели (LoRA)",
+    "en": "Fine-tuning a language model (LoRA)"
+   },
+   "summary": {
+    "ru": "Как устроена языковая модель, чем дообучение отличается от обучения с нуля, LoRA, loss и perplexity, температура и галлюцинации.",
+    "en": "How a language model works, fine-tuning versus training from scratch, LoRA, loss and perplexity, temperature and hallucinations."
+   },
+   "skills": [
+    {
+     "ru": "предсказание следующего токена",
+     "en": "next-token prediction"
+    },
+    {
+     "ru": "LoRA-адаптеры",
+     "en": "LoRA adapters"
+    },
+    {
+     "ru": "loss и perplexity",
+     "en": "loss and perplexity"
+    },
+    {
+     "ru": "температура и галлюцинации",
+     "en": "temperature and hallucinations"
+    }
+   ],
+   "sections": [
+    {
+     "step": "Task",
+     "title": {
+      "ru": "Языковая модель угадывает следующее слово",
+      "en": "A language model guesses the next word"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Языковая модель делает одну вещь: по началу текста оценивает вероятности **следующего токена**. Ответ в чате получается, если повторять это снова и снова: выбрать токен, дописать, снова предсказать.",
+        "en": "A language model does one thing: given the start of a text it estimates the probabilities of the **next token**. A chat answer appears by repeating this over and over: pick a token, append it, predict again."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Модель сначала **предобучают** на триллионах токенов из интернета — так она учит язык и факты. Потом **инструктивное обучение** на диалогах учит её отвечать как ассистент. Мы сделаем третий шаг: дообучим ассистента на своих диалогах, чтобы он знал наше кафе и говорил нашим тоном.",
+        "en": "First the model is **pretrained** on trillions of tokens from the internet — this teaches language and facts. Then **instruction tuning** on dialogues teaches it to answer like an assistant. We will do the third step: fine-tune the assistant on our own dialogues so it knows our café and speaks in our tone."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "Обучение займёт несколько минут даже на процессоре. Задача «Чат-бот» уже выбрана.",
+        "en": "Training takes a few minutes even on a CPU. The “Chat bot” task is already selected."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Откройте шаг «Модель»",
+        "en": "Open the “Model” step"
+       },
+       "check": {
+        "kind": "step_reached",
+        "step": "Model"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Как языковая модель пишет длинный ответ?",
+       "en": "How does a language model write a long answer?"
+      },
+      "options": [
+       {
+        "ru": "Сразу целиком",
+        "en": "All at once"
+       },
+       {
+        "ru": "По одному токену, каждый раз опираясь на уже написанное",
+        "en": "One token at a time, each time based on what is already written"
+       },
+       {
+        "ru": "Ищет готовый ответ в базе",
+        "en": "It looks up a ready answer in a database"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да. Поэтому ответ печатается постепенно, а длинные ответы считаются дольше.",
+       "en": "Yes. That is why answers appear gradually and long answers take longer."
+      }
+     }
+    },
+    {
+     "step": "Model",
+     "title": {
+      "ru": "Размер модели и память",
+      "en": "Model size and memory"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Размер модели измеряют в **параметрах** — числах, которые она выучила. Qwen2.5-0.5B — это 0,5 миллиарда параметров. Больше параметров — умнее модель, но больше памяти и медленнее работа.",
+        "en": "Model size is measured in **parameters** — the numbers it has learned. Qwen2.5-0.5B has 0.5 billion parameters. More parameters make a smarter model, but need more memory and run slower."
+       }
+      },
+      {
+       "kind": "formula",
+       "formula": "память ≈ параметры × 2 байта",
+       "text": {
+        "ru": "в 16-битном формате. 0,5 млрд → ~1 ГБ, 7 млрд → ~14 ГБ. Сжатие 4-bit уменьшает это вчетверо.",
+        "en": "in 16-bit format. 0.5B → ~1 GB, 7B → ~14 GB. 4-bit compression cuts it by four."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "ModelCraft подписывает каждую модель: пойдёт ли она на вашем компьютере. Для первого раза берите самую маленькую рекомендованную.",
+        "en": "ModelCraft labels every model with whether it fits your computer. For a first try take the smallest recommended one."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите Qwen2.5 · 0.5B",
+        "en": "Choose Qwen2.5 · 0.5B"
+       },
+       "check": {
+        "kind": "model_is",
+        "model": "Qwen/Qwen2.5-0.5B-Instruct"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Сколько памяти нужно, чтобы просто загрузить модель на 1,5 млрд параметров в 16-битном формате?",
+       "en": "How much memory does a 1.5B-parameter model need just to load in 16-bit format?"
+      },
+      "options": [
+       {
+        "ru": "около 300 МБ",
+        "en": "about 300 MB"
+       },
+       {
+        "ru": "около 3 ГБ",
+        "en": "about 3 GB"
+       },
+       {
+        "ru": "около 30 ГБ",
+        "en": "about 30 GB"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "1,5 млрд × 2 байта = 3 ГБ. Для обучения нужно ещё больше — на промежуточные вычисления.",
+       "en": "1.5B × 2 bytes = 3 GB. Training needs even more for intermediate computations."
+      }
+     }
+    },
+    {
+     "step": "Data",
+     "title": {
+      "ru": "Диалоги как учебник",
+      "en": "Dialogues as a textbook"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Данные для чат-бота — пары «вопрос → ответ» или целые диалоги. Модель учится **продолжать диалог так, как в примерах**: тем же тоном, той же длины, с теми же фактами.",
+        "en": "Chat bot data is “question → answer” pairs or whole dialogues. The model learns to **continue the dialogue like in the examples**: the same tone, the same length, the same facts."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Несколько десятков примеров хватит, чтобы поменять стиль и выучить узкую тему вроде меню кафе. Но дообучение не сделает маленькую модель умнее: новые сложные навыки требуют тысяч примеров и модели побольше.",
+        "en": "A few dozen examples are enough to change the style and learn a narrow topic like a café menu. But fine-tuning will not make a small model smarter: new complex skills need thousands of examples and a larger model."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Системная роль",
+        "en": "System prompt"
+       },
+       "text": {
+        "ru": "инструкция, которая добавляется в начало каждого диалога: «Ты — вежливый бариста кафе…».",
+        "en": "an instruction added to the start of every dialogue: “You are a polite barista at…”."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Нажмите «✨ Взять пример» — 45 вопросов и ответов кофейни «Лунный кофе»",
+        "en": "Click “✨ Use an example” — 45 questions and answers of the “Moon Coffee” café"
+       },
+       "check": {
+        "kind": "data_ready"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Чему модель научится лучше всего на 45 примерах?",
+       "en": "What will the model learn best from 45 examples?"
+      },
+      "options": [
+       {
+        "ru": "Решать задачи по математике",
+        "en": "Solving maths problems"
+       },
+       {
+        "ru": "Отвечать в стиле и с фактами нашей кофейни",
+        "en": "Answering in our café's style with its facts"
+       },
+       {
+        "ru": "Переводить на японский",
+        "en": "Translating into Japanese"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да: узкая тема и стиль — сильная сторона дообучения на малых данных.",
+       "en": "Yes: a narrow topic and style are what fine-tuning on small data does well."
+      }
+     }
+    },
+    {
+     "step": "Settings",
+     "title": {
+      "ru": "LoRA: маленькие насадки к большой модели",
+      "en": "LoRA: small add-ons to a big model"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Менять все 500 миллионов параметров дорого: нужно много памяти и легко испортить то, что модель уже умеет. **LoRA** замораживает исходную модель и добавляет к некоторым слоям маленькие матрицы-«насадки». Учатся только они — около 1–2% параметров.",
+        "en": "Changing all 500 million parameters is expensive: it needs lots of memory and easily breaks what the model already knows. **LoRA** freezes the original model and adds small “adapter” matrices to some layers. Only they are trained — about 1–2% of the parameters."
+       }
+      },
+      {
+       "kind": "formula",
+       "formula": "W' = W + B·A",
+       "text": {
+        "ru": "исходная матрица весов W не меняется; учатся узкие матрицы A и B ранга r (в ModelCraft — 8–32).",
+        "en": "the original weight matrix W stays fixed; the narrow matrices A and B of rank r (8–32 in ModelCraft) are trained."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Адаптер весит десятки мегабайт, а не гигабайты. На шаге «Проверка» его можно «влить» в модель и получить обычную полную модель для Ollama или LM Studio.",
+        "en": "The adapter weighs tens of megabytes, not gigabytes. On the “Test” step it can be merged into the model to get a regular full model for Ollama or LM Studio."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Выберите режим «⚡ Быстрая проверка» — одна эпоха",
+        "en": "Choose “⚡ Quick test” — one epoch"
+       },
+       "check": {
+        "kind": "preset_is",
+        "preset": "Quick"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Что обучается при LoRA?",
+       "en": "What is trained with LoRA?"
+      },
+      "options": [
+       {
+        "ru": "Все параметры модели",
+        "en": "All model parameters"
+       },
+       {
+        "ru": "Только маленькие добавочные матрицы",
+        "en": "Only small additional matrices"
+       },
+       {
+        "ru": "Только словарь токенов",
+        "en": "Only the token vocabulary"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да. Поэтому LoRA помещается в обычный компьютер и не портит исходную модель.",
+       "en": "Yes. That is why LoRA fits on an ordinary computer and does not damage the original model."
+      }
+     }
+    },
+    {
+     "step": "Train",
+     "title": {
+      "ru": "Loss и perplexity",
+      "en": "Loss and perplexity"
+     },
+     "theory": [
+      {
+       "kind": "p",
+       "text": {
+        "ru": "**Loss** языковой модели — насколько она «удивлена» правильным ответом: чем ниже вероятность, которую она дала нужному токену, тем больше loss. Во время обучения он должен снижаться.",
+        "en": "A language model's **loss** is how “surprised” it is by the correct answer: the lower the probability it gave the right token, the higher the loss. It should go down during training."
+       }
+      },
+      {
+       "kind": "formula",
+       "formula": "perplexity = e^loss",
+       "text": {
+        "ru": "«из скольких вариантов в среднем выбирает модель». Perplexity 4 — как будто колеблется между четырьмя токенами; меньше — увереннее.",
+        "en": "“how many options the model chooses from on average”. Perplexity 4 is like hesitating between four tokens; lower is more confident."
+       }
+      },
+      {
+       "kind": "tip",
+       "text": {
+        "ru": "Если loss на обучении падает к нулю, а на проверке растёт — модель зубрит примеры дословно. Меньше эпох или больше примеров.",
+        "en": "If training loss drops towards zero while validation loss rises, the model is memorising the examples word for word. Use fewer epochs or more examples."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Запустите обучение и дождитесь конца",
+        "en": "Start training and wait until it finishes"
+       },
+       "check": {
+        "kind": "run_done"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Loss на проверке равен 1,4. Какая примерно perplexity?",
+       "en": "Validation loss is 1.4. Roughly what is the perplexity?"
+      },
+      "options": [
+       {
+        "ru": "1,4",
+        "en": "1.4"
+       },
+       {
+        "ru": "около 4",
+        "en": "about 4"
+       },
+       {
+        "ru": "около 140",
+        "en": "about 140"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "e^1,4 ≈ 4,1: модель в среднем выбирает примерно из четырёх вариантов.",
+       "en": "e^1.4 ≈ 4.1: on average the model chooses from about four options."
+      }
+     }
+    },
+    {
+     "step": "Test",
+     "title": {
+      "ru": "Температура и галлюцинации",
+      "en": "Temperature and hallucinations"
+     },
+     "theory": [
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Температура («Креативность»)",
+        "en": "Temperature (“Creativity”)"
+       },
+       "text": {
+        "ru": "насколько случайно выбирается следующий токен. 0 — всегда самый вероятный (повторяемо, сухо); 1 и выше — разнообразно, но чаще ошибки.",
+        "en": "how randomly the next token is picked. 0 always takes the most likely one (repeatable, dry); 1 and above is varied but makes more mistakes."
+       }
+      },
+      {
+       "kind": "term",
+       "term": {
+        "ru": "Галлюцинации",
+        "en": "Hallucinations"
+       },
+       "text": {
+        "ru": "уверенно звучащие, но выдуманные факты. Модель продолжает текст правдоподобно, а не проверяет правду; маленькие модели ошибаются чаще.",
+        "en": "confident-sounding but made-up facts. The model continues text plausibly rather than checking the truth; small models do it more often."
+       }
+      },
+      {
+       "kind": "p",
+       "text": {
+        "ru": "Включите «Сравнить с исходной моделью» и задайте вопрос о кофейне: исходная модель ничего не знает о «Лунном кофе», а дообученная — знает. Потом спросите о том, чего в данных не было, и поймайте галлюцинацию.",
+        "en": "Turn on “Compare with the original model” and ask about the café: the original model knows nothing about “Moon Coffee”, the fine-tuned one does. Then ask about something not in the data and catch a hallucination."
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "text": {
+        "ru": "Загрузите модель и задайте ей вопрос",
+        "en": "Load the model and ask it a question"
+       },
+       "check": {
+        "kind": "sandbox_used"
+       }
+      },
+      {
+       "text": {
+        "ru": "Сравните ответ с исходной моделью",
+        "en": "Compare the answer with the original model"
+       },
+       "check": {
+        "kind": "compare_used"
+       }
+      }
+     ],
+     "quiz": {
+      "question": {
+       "ru": "Модель уверенно назвала адрес кафе, которого не было в данных. Что это?",
+       "en": "The model confidently gave a café address that was not in the data. What is it?"
+      },
+      "options": [
+       {
+        "ru": "Модель нашла адрес в интернете",
+        "en": "The model found the address online"
+       },
+       {
+        "ru": "Галлюцинация: модель выдумала правдоподобный ответ",
+        "en": "A hallucination: the model invented a plausible answer"
+       },
+       {
+        "ru": "Ошибка в данных",
+        "en": "A data error"
+       }
+      ],
+      "answer": 1,
+      "explain": {
+       "ru": "Да. Модель не ходит в интернет и не проверяет факты. Важные факты добавляйте в данные или в системную роль.",
+       "en": "Yes. The model does not go online or check facts. Put important facts into the data or the system prompt."
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
