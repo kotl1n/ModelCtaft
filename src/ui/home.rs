@@ -33,7 +33,7 @@ impl HomeState {
 
 pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
     egui::CentralPanel::default().show(ui, |ui| {
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("home_scroll").auto_shrink(false).show(ui, |ui| {
             crate::ui::content(ui, 1040.0, |ui| {
                 ui.add_space(8.0);
                 hero(ui, app);

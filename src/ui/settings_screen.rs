@@ -8,7 +8,7 @@ use crate::paths;
 use crate::python_env::{self, Profile};
 use crate::settings::{RendererChoice, ThemeChoice};
 use crate::tf;
-use crate::theme::{ERR, OK};
+use crate::theme::{self, ERR, OK};
 use crate::ui::widgets::{self, card, help, small_muted, title};
 
 #[derive(Default)]
@@ -23,10 +23,10 @@ pub struct SettingsState {
 pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
     let before = app.shared.settings.clone();
     egui::CentralPanel::default().show(ui, |ui| {
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("settings_scroll").auto_shrink(false).show(ui, |ui| {
             crate::ui::content(ui, 860.0, |ui| {
                 ui.add_space(8.0);
-                ui.heading(t("Настройки", "Settings"));
+                ui.heading(RichText::new(t("Настройки", "Settings")).strong());
                 ui.add_space(6.0);
                 appearance(ui, app);
                 ui.add_space(10.0);
@@ -236,12 +236,16 @@ fn environment(ui: &mut Ui, app: &mut ModelCraftApp) {
             ui.colored_label(ERR, RichText::new(e).small().monospace());
         }
         ui.add_space(4.0);
-        egui::Grid::new("profiles").num_columns(3).spacing([12.0, 4.0]).show(ui, |ui| {
+        // The package lists wrap instead of stretching the card past the others.
+        let packages_width = (ui.available_width() - 330.0).max(160.0);
+        let muted = theme::pal(ui).muted;
+        egui::Grid::new("profiles").num_columns(3).spacing([12.0, 4.0]).max_col_width(packages_width).show(ui, |ui| {
             for p in Profile::ALL {
                 let ok = shared.env.has(p);
                 ui.label(if ok { "✔" } else { "○" });
                 ui.label(p.label());
-                small_muted(ui, p.packages(shared.hardware.as_ref()).join(", "));
+                let packages = p.packages(shared.hardware.as_ref()).join(", ");
+                ui.add(egui::Label::new(RichText::new(packages).small().color(muted)).wrap());
                 ui.end_row();
             }
         });
