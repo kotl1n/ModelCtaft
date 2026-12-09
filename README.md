@@ -243,6 +243,7 @@ PYTHONPATH=python python -m modelcraft_worker env
 - [Дизайн и архитектура](docs/DESIGN.md) — принципы, экраны, устройство программы, планы.
 - [Протокол Rust ↔ Python](docs/PROTOCOL.md).
 - [Упаковка для Windows](packaging/windows/README.md).
+- [Открытые задачи](docs/TODO.md) и [правила для ИИ-агентов](AGENTS.md) (сборка, проверки, соглашения).
 
 ## Лицензия
 
