@@ -59,6 +59,10 @@ jobs:
           # (available until August 2027). Drop this entry when it is removed.
           - name: macOS x86_64
             os: macos-15-intel
+            # GitHub's macOS arm64 runners are sometimes not available at all
+            # ("not acquired ... capacity constraints"); the Intel image can
+            # cross-build for Apple Silicon, so arm64 is always checked.
+            cross: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     # No extra system packages are needed on Linux: winit/wgpu/glutin load
     # X11, Wayland, xkbcommon, EGL/GL and Vulkan at runtime (dlopen), and rfd
@@ -71,6 +75,11 @@ jobs:
         run: cargo test --locked
       - name: cargo build --release
         run: cargo build --release --locked
+      - name: cargo build --release (cross, ${{ matrix.cross }})
+        if: ${{ matrix.cross }}
+        run: |
+          rustup target add ${{ matrix.cross }}
+          cargo build --release --locked --target ${{ matrix.cross }}
 
   python:
     name: Python worker (${{ matrix.os }}, ${{ matrix.python }})
