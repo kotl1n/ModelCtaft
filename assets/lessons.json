@@ -1837,8 +1837,8 @@
       {
        "kind": "p",
        "text": {
-        "ru": "Включите «Сравнить с исходной моделью» и задайте вопрос о кофейне: исходная модель ничего не знает о «Лунном кофе», а дообученная — знает. Потом спросите о том, чего в данных не было, и поймайте галлюцинацию.",
-        "en": "Turn on “Compare with the original model” and ask about the café: the original model knows nothing about “Moon Coffee”, the fine-tuned one does. Then ask about something not in the data and catch a hallucination."
+        "ru": "Включите «Сравнить с исходной моделью» и задайте вопрос о кофейне: исходная модель ничего не знает о «Лунном кофе», а дообученная отвечает как бармен этой кофейни. Сверьте факты с данными: после одной эпохи стиль уже усвоен, а часы работы или цены модель нередко путает — это тоже галлюцинация. Помогают больше эпох («⚖ Сбалансированно») и больше примеров про важные факты.",
+        "en": "Turn on “Compare with the original model” and ask about the café: the original model knows nothing about “Moon Coffee”, while the fine-tuned one answers like the café's barista. Check the facts against the data: after one epoch the style is learned, but opening hours or prices are often mixed up — that is a hallucination too. More epochs (“⚖ Balanced”) and more examples of the important facts help."
        }
       }
      ],
