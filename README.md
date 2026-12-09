@@ -13,6 +13,10 @@ ModelCraft — настольное приложение для Windows, Linux �
 
 ![Главный экран ModelCraft](docs/screenshots/home.png)
 
+| Обучение | Проверка: дообученная модель против исходной |
+|---|---|
+| ![Шаг «Обучение»](docs/screenshots/train.png) | ![Шаг «Проверка»](docs/screenshots/test.png) |
+
 *English version — [below](#english).*
 
 ---

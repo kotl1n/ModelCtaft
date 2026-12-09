@@ -29,6 +29,12 @@ pub struct SessionUi {
     pub form: std::collections::BTreeMap<String, String>,
     /// Cached `modelcraft.json` of the selected model.
     pub meta: Option<(PathBuf, serde_json::Value)>,
+    /// The step whose page was drawn last frame (a new step starts scrolled to the top).
+    pub shown_step: Option<Step>,
+    /// Past run whose curves are shown on the training step (None = the latest one).
+    pub chart_run: Option<String>,
+    /// Curves of a past run, cached by run id.
+    pub curves: Option<(String, crate::training::Curves)>,
 }
 
 impl Default for SessionUi {
@@ -44,6 +50,9 @@ impl Default for SessionUi {
             image_path: String::new(),
             form: Default::default(),
             meta: None,
+            shown_step: None,
+            chart_run: None,
+            curves: None,
         }
     }
 }

@@ -103,11 +103,18 @@ fn summary(ui: &mut Ui, s: &ProjectSession, shared: &Shared) {
                 c.n_estimators
             ),
             _ => tf!(
-                "Модель «{}» дообучится на {} — {} раз(а) просмотрит все примеры (эпохи).",
-                "“{}” will be fine-tuned on {} — going through all examples {} time(s) (epochs).",
+                "Модель «{}» дообучится на {} и просмотрит их все {} {} (эпохи).",
+                "“{}” will be fine-tuned on {}, going through all of them {} {} (epochs).",
                 model_name,
                 i18n::count_examples(rows.saturating_sub(val)),
-                c.epochs
+                c.epochs,
+                if i18n::is_ru() {
+                    i18n::plural_ru(c.epochs as u64, "раз", "раза", "раз")
+                } else if c.epochs == 1 {
+                    "time"
+                } else {
+                    "times"
+                }
             ),
         };
         ui.label(what);

@@ -49,7 +49,12 @@ pub fn show(ui: &mut Ui, app: &mut ModelCraftApp) {
             compact_stepper(ui, s);
             ui.separator();
         }
-        egui::ScrollArea::vertical().id_salt(("step_scroll", s.step.index())).auto_shrink(false).show(ui, |ui| {
+        let mut area = egui::ScrollArea::vertical().id_salt(("step_scroll", s.step.index())).auto_shrink(false);
+        if s.ui.shown_step != Some(s.step) {
+            s.ui.shown_step = Some(s.step);
+            area = area.vertical_scroll_offset(0.0);
+        }
+        area.show(ui, |ui| {
             crate::ui::content(ui, 980.0, |ui| {
                 ui.add_space(6.0);
                 header(ui, s.step);

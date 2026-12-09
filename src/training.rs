@@ -65,6 +65,41 @@ pub struct TrainRun {
     raw_tail: Vec<String>,
 }
 
+/// Loss and metric curves of a finished run, read back from its `events.jsonl`.
+#[derive(Clone, Debug, Default)]
+pub struct Curves {
+    /// (step, training loss)
+    pub loss: Vec<[f64; 2]>,
+    /// metric name → (step, value)
+    pub metrics: BTreeMap<String, Vec<[f64; 2]>>,
+}
+
+impl Curves {
+    pub fn load(run_dir: &std::path::Path) -> Curves {
+        let mut curves = Curves::default();
+        let Ok(text) = std::fs::read_to_string(run_dir.join("events.jsonl")) else { return curves };
+        let mut last_step = 0;
+        for line in text.lines() {
+            match serde_json::from_str::<Event>(line) {
+                Ok(Event::Progress { step, loss, .. }) => {
+                    last_step = step;
+                    if let Some(l) = loss
+                        && l.is_finite()
+                        && curves.loss.last().map(|p| p[0] as u64) != Some(step)
+                    {
+                        curves.loss.push([step as f64, l]);
+                    }
+                }
+                Ok(Event::Metric { name, value, step, .. }) => {
+                    curves.metrics.entry(name).or_default().push([step.unwrap_or(last_step) as f64, value]);
+                }
+                _ => {}
+            }
+        }
+        curves
+    }
+}
+
 pub fn format_name(format: &DataFormat) -> &'static str {
     match format {
         DataFormat::Csv { .. } => "csv",
@@ -377,5 +412,31 @@ impl TrainRun {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn curves_are_read_back_from_events() {
+        let dir = std::env::temp_dir().join(format!("modelcraft-curves-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let events = [
+            r#"{"type":"stage","stage":"train","msg":"…"}"#,
+            r#"{"type":"progress","step":1,"total":3,"loss":2.5}"#,
+            r#"{"type":"progress","step":2,"total":3,"loss":2.0}"#,
+            r#"{"type":"metric","name":"val_loss","value":1.9}"#,
+            "not json",
+            r#"{"type":"progress","step":3,"total":3,"loss":1.5}"#,
+            r#"{"type":"metric","name":"val_loss","value":1.7,"step":3}"#,
+        ];
+        std::fs::write(dir.join("events.jsonl"), events.join("\n")).unwrap();
+        let curves = Curves::load(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(curves.loss, vec![[1.0, 2.5], [2.0, 2.0], [3.0, 1.5]]);
+        assert_eq!(curves.metrics["val_loss"], vec![[2.0, 1.9], [3.0, 1.7]]);
+        assert!(Curves::load(std::path::Path::new("/nonexistent/run")).loss.is_empty());
     }
 }

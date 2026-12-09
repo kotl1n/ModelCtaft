@@ -147,10 +147,12 @@ pub fn estimate_seconds(
         }
         TaskKind::Chat => {
             let tokens = train_examples * epochs * (cfg.max_length as f64 * 0.35).min(300.0);
-            // Tokens per second for LoRA training of a 1B model on 8 CPU cores.
-            let cpu_tps = 120.0 / params_b.max(0.05) * cores;
+            // Tokens per second for LoRA training of a 1B model on 8 CPU cores
+            // (measured: Qwen2.5-0.5B, 4 cores, ~40 tokens/s including validation passes).
+            let cpu_tps = 60.0 / params_b.max(0.05) * cores;
             let tps = cpu_tps * gpu_speedup * if cfg.use_4bit { 0.7 } else { 1.0 };
-            60.0 + tokens / tps
+            // + model loading, validation passes and sample answers at the end.
+            90.0 + tokens / tps * 1.15
         }
     };
     Some((secs * 0.6, secs * 1.8))

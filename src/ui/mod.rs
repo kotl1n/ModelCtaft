@@ -201,9 +201,11 @@ pub fn pick_path(shared: &mut Shared, folder: bool, filters: &[(&str, &[&str])])
 
 /// Centers content and limits its width for readability on wide screens.
 pub fn content<R>(ui: &mut Ui, max_width: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    // Keep a gap on the right for the (floating) scroll bar when the window is narrow.
+    const SCROLLBAR_GAP: f32 = 14.0;
     let avail = ui.available_width();
-    let width = avail.min(max_width);
-    let margin = ((avail - width) / 2.0).max(0.0);
+    let width = (avail - SCROLLBAR_GAP).min(max_width).max(0.0);
+    let margin = ((avail - width - SCROLLBAR_GAP) / 2.0).max(0.0);
     ui.horizontal(|ui| {
         ui.add_space(margin);
         ui.vertical(|ui| {

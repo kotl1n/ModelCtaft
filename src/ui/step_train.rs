@@ -10,7 +10,7 @@ use crate::project::{RunStatus, Step};
 use crate::session::ProjectSession;
 use crate::tf;
 use crate::theme::{ACCENT, ERR, INFO, OK, WARN};
-use crate::training::{FailInfo, LogKind, Outcome, TrainRun};
+use crate::training::{Curves, FailInfo, LogKind, Outcome, TrainRun};
 use crate::ui::widgets::{self, card, metric_tile, small_muted, title};
 
 pub fn show(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
@@ -26,6 +26,8 @@ pub fn show(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
     if s.run.is_some() {
         ui.add_space(8.0);
         live(ui, s, shared);
+    } else {
+        past_run(ui, s);
     }
     history(ui, s);
 }
@@ -148,7 +150,7 @@ fn live(ui: &mut Ui, s: &mut ProjectSession, shared: &mut Shared) {
     });
 
     tiles(ui, run, task);
-    charts(ui, run);
+    charts(ui, &run.loss_points, &run.metrics);
     if let Some((level, text)) = run.interpretation() {
         let (icon, color) = widgets::level_style(level);
         widgets::notice(ui, color, icon, |ui| {
@@ -355,10 +357,39 @@ fn tiles(ui: &mut Ui, run: &TrainRun, task: TaskKind) {
     });
 }
 
-fn charts(ui: &mut Ui, run: &TrainRun) {
-    let has_loss = run.loss_points.len() > 1 || run.metrics.get("val_loss").map(|v| !v.is_empty()).unwrap_or(false);
+/// Curves of an earlier run (after reopening a project there is no live run to show).
+fn past_run(ui: &mut Ui, s: &mut ProjectSession) {
+    let wanted = s.ui.chart_run.clone().or_else(|| s.project.runs.last().map(|r| r.id.clone()));
+    let Some(record) = wanted.and_then(|id| s.project.runs.iter().find(|r| r.id == id)) else { return };
+    if s.ui.curves.as_ref().is_none_or(|(id, _)| id != &record.id) {
+        let run_dir = record.output_dir.parent().unwrap_or(&record.output_dir);
+        s.ui.curves = Some((record.id.clone(), Curves::load(run_dir)));
+    }
+    let Some((_, curves)) = &s.ui.curves else { return };
+    if curves.loss.len() < 2 && curves.metrics.is_empty() {
+        return;
+    }
+    ui.add_space(10.0);
+    let when = record.started.format("%d.%m %H:%M");
+    let latest = s.project.runs.last().is_some_and(|r| r.id == record.id);
+    title(
+        ui,
+        &if latest {
+            tf!("Последний запуск · {}", "Latest run · {}", when)
+        } else {
+            tf!("Запуск {}", "Run {}", when)
+        },
+    );
+    if let Some(h) = headline(&record.metrics) {
+        small_muted(ui, &h);
+    }
+    charts(ui, &curves.loss, &curves.metrics);
+}
+
+fn charts(ui: &mut Ui, loss: &[[f64; 2]], metrics: &std::collections::BTreeMap<String, Vec<[f64; 2]>>) {
+    let has_loss = loss.len() > 1 || metrics.get("val_loss").map(|v| !v.is_empty()).unwrap_or(false);
     let score_names: Vec<&String> =
-        run.metrics.keys().filter(|k| matches!(k.as_str(), "val_accuracy" | "val_f1" | "val_r2")).collect();
+        metrics.keys().filter(|k| matches!(k.as_str(), "val_accuracy" | "val_f1" | "val_r2")).collect();
     if !has_loss && score_names.is_empty() {
         return;
     }
@@ -381,14 +412,14 @@ fn charts(ui: &mut Ui, run: &TrainRun) {
                         .allow_zoom(false)
                         .x_axis_label(t("шаг", "step"))
                         .show(ui, |plot| {
-                            if run.loss_points.len() > 1 {
+                            if loss.len() > 1 {
                                 plot.line(
-                                    Line::new(t("обучение", "training"), PlotPoints::from(run.loss_points.clone()))
+                                    Line::new(t("обучение", "training"), PlotPoints::from(loss.to_vec()))
                                         .color(ACCENT)
                                         .width(2.0),
                                 );
                             }
-                            if let Some(v) = run.metrics.get("val_loss") {
+                            if let Some(v) = metrics.get("val_loss") {
                                 plot.line(
                                     Line::new(t("проверка", "validation"), PlotPoints::from(v.clone()))
                                         .color(INFO)
@@ -417,7 +448,7 @@ fn charts(ui: &mut Ui, run: &TrainRun) {
                                     "val_f1" => "F1",
                                     _ => "R²",
                                 };
-                                let pts = run.metrics[*name].clone();
+                                let pts = metrics[*name].clone();
                                 plot.line(Line::new(label, PlotPoints::from(pts)).color(colors[i % 3]).width(2.0));
                             }
                         });
@@ -457,7 +488,11 @@ fn history(ui: &mut Ui, s: &mut ProjectSession) {
                         s.selected_run = Some(r.id.clone());
                         s.go(Step::Test);
                     }
-                    if ui.small_button("📂").clicked() {
+                    if ui.small_button("📈").on_hover_text(t("Показать графики", "Show charts")).clicked()
+                    {
+                        s.ui.chart_run = Some(r.id.clone());
+                    }
+                    if ui.small_button("📂").on_hover_text(t("Открыть папку", "Open folder")).clicked() {
                         let _ = open::that_detached(r.output_dir.parent().unwrap_or(&r.output_dir));
                     }
                 });

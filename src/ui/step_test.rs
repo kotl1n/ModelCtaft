@@ -410,14 +410,32 @@ fn bubble(ui: &mut Ui, fill: Color32, user: bool, max_width: f32, caption: Optio
     let side = if user { egui::Align::Max } else { egui::Align::Min };
     ui.scope_builder(egui::UiBuilder::new().layout(egui::Layout::top_down(side)), |ui| {
         egui::Frame::new().fill(fill).corner_radius(12).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
-            ui.set_max_width(max_width);
+            // Lay the text out first so a short message gets a small bubble instead of a wide one.
+            let text = if text.is_empty() { "…" } else { text };
+            let color = if user { Color32::WHITE } else { ui.visuals().text_color() };
+            let caption_color = if user { Color32::WHITE } else { theme::pal(ui).muted };
+            let wrap = Some(egui::TextWrapMode::Wrap);
+            let body = egui::WidgetText::from(RichText::new(text).color(color)).into_galley(
+                ui,
+                wrap,
+                max_width,
+                egui::TextStyle::Body,
+            );
+            let caption = caption.map(|c| {
+                egui::WidgetText::from(RichText::new(c).small().color(caption_color)).into_galley(
+                    ui,
+                    wrap,
+                    max_width,
+                    egui::TextStyle::Small,
+                )
+            });
+            let width = caption.as_ref().map_or(0.0, |c| c.size().x).max(body.size().x).min(max_width);
+            ui.set_max_width(width);
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                 if let Some(c) = caption {
-                    ui.label(RichText::new(c).small().color(if user { Color32::WHITE } else { theme::pal(ui).muted }));
+                    ui.label(c);
                 }
-                let text = if text.is_empty() { "…" } else { text };
-                let color = if user { Color32::WHITE } else { ui.visuals().text_color() };
-                ui.add(egui::Label::new(RichText::new(text).color(color)).wrap().selectable(true));
+                ui.add(egui::Label::new(body).selectable(true));
             });
         });
     });
